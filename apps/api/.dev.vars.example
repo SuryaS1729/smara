@@ -1,0 +1,19 @@
+# Copy to .dev.vars for local Wrangler development (never commit .dev.vars)
+
+# Better Auth
+BETTER_AUTH_SECRET="replace-with-32-byte-hex-secret"
+BETTER_AUTH_URL="http://localhost:8787"
+
+# Google OAuth (Create credentials in Google Cloud Console)
+# Authorized redirect URI: http://localhost:8787/api/auth/callback/google
+GOOGLE_CLIENT_ID="your-google-client-id.apps.googleusercontent.com"
+GOOGLE_CLIENT_SECRET="your-google-client-secret"
+
+# Pluggable LLM Provider: "anthropic" | "openai-compatible" | "gemini" | "mock"
+# Switch models anytime without code changes!
+LLM_PROVIDER="anthropic"
+LLM_MODEL="claude-haiku-5-5"
+LLM_API_KEY="sk-ant-..."
+
+# Optional: route through Cloudflare AI Gateway or OpenRouter / Z.ai / OpenAI
+# LLM_BASE_URL="https://gateway.ai.cloudflare.com/v1/<account>/<gateway>/anthropic"
