@@ -1,6 +1,6 @@
 import { useIsFocused, useNavigation } from "@react-navigation/native";
 import * as Haptics from "expo-haptics";
-import { ArrowUpRight, BarChart2, Check, RefreshCw } from "lucide-react-native";
+import { ArrowUpRight, Check, RefreshCw } from "lucide-react-native";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -12,15 +12,13 @@ import {
 } from "react-native";
 import Animated, { SharedTransitionBoundary } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { WordPeekSheet } from "../components/WordPeekSheet";
-import { WordPill } from "../components/WordPill";
 import {
   STORY_IMAGE_TRANSITION,
   storyImageTag,
   useTodayMutations,
   useTodayReadingQuery,
 } from "../hooks/useTodayReading";
-import { API_BASE_URL, type TodayTargetWord } from "../lib/api";
+import { API_BASE_URL } from "../lib/api";
 import { useAddWordModal } from "../navigation/AddWordContext";
 import { useAppearanceStore } from "../store/useAppearanceStore";
 import { CARD_SHADOW, useSmaraTheme } from "../theme";
@@ -33,13 +31,11 @@ export function TodayScreen() {
   const { openAddWord } = useAddWordModal();
   const blackAndWhite = useAppearanceStore((s) => s.blackAndWhite);
 
-  const [peekedWord, setPeekedWord] = useState<TodayTargetWord | null>(null);
-  const [peekSheetOpen, setPeekSheetOpen] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
   const [manualRefreshing, setManualRefreshing] = useState(false);
 
   const { todayQuery, readyData, imageHeaders } = useTodayReadingQuery();
-  const { peekMutation, regenerateMutation } = useTodayMutations();
+  const { regenerateMutation } = useTodayMutations();
 
   useEffect(() => {
     setImageFailed(false);
@@ -49,29 +45,6 @@ export function TodayScreen() {
     if (!readyData) return;
     Haptics.selectionAsync().catch(() => {});
     navigation.navigate("Reading");
-  };
-
-  const handleWordPress = (word: TodayTargetWord) => {
-    Haptics.selectionAsync().catch(() => {});
-    setPeekedWord(word);
-    setPeekSheetOpen(true);
-    if (readyData) {
-      peekMutation.mutate({
-        paragraphId: readyData.paragraph.id,
-        wordId: word.id,
-      });
-    }
-  };
-
-  const handleMarkFuzzy = () => {
-    if (!peekedWord || !readyData) return;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-    peekMutation.mutate({
-      paragraphId: readyData.paragraph.id,
-      wordId: peekedWord.id,
-      markedFuzzy: true,
-    });
-    setPeekedWord({ ...peekedWord, markedFuzzy: true });
   };
 
   return (
@@ -95,6 +68,8 @@ export function TodayScreen() {
             paddingBottom: 10,
           }}
         >
+          <View style={{ width: 38 }} />
+
           <Text
             style={{
               fontFamily: theme.serifFont,
@@ -102,42 +77,19 @@ export function TodayScreen() {
               lineHeight: 38,
               letterSpacing: -0.3,
               color: theme.text,
+              textAlign: "center",
             }}
           >
             today&apos;s reading
           </Text>
 
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-            {readyData ? (
-              <Pressable
-                onPress={() => regenerateMutation.mutate(readyData.paragraph.id)}
-                disabled={regenerateMutation.isPending || todayQuery.isFetching}
-                hitSlop={10}
-                accessibilityRole="button"
-                accessibilityLabel="Regenerate paragraph"
-                style={({ pressed }) => ({
-                  width: 38,
-                  height: 38,
-                  borderRadius: 19,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  opacity: pressed ? 0.55 : 1,
-                })}
-              >
-                {regenerateMutation.isPending ||
-                (todayQuery.isFetching && !manualRefreshing) ? (
-                  <ActivityIndicator size="small" color={theme.textMuted} />
-                ) : (
-                  <RefreshCw size={18} strokeWidth={1.75} color={theme.textSubtle} />
-                )}
-              </Pressable>
-            ) : null}
-
+          {readyData ? (
             <Pressable
-              onPress={() => navigation.navigate("Progress")}
+              onPress={() => regenerateMutation.mutate(readyData.paragraph.id)}
+              disabled={regenerateMutation.isPending || todayQuery.isFetching}
               hitSlop={10}
               accessibilityRole="button"
-              accessibilityLabel="Progress and settings"
+              accessibilityLabel="Regenerate paragraph"
               style={({ pressed }) => ({
                 width: 38,
                 height: 38,
@@ -147,16 +99,25 @@ export function TodayScreen() {
                 opacity: pressed ? 0.55 : 1,
               })}
             >
-              <BarChart2 size={20} strokeWidth={1.75} color={theme.textSubtle} />
+              {regenerateMutation.isPending ||
+              (todayQuery.isFetching && !manualRefreshing) ? (
+                <ActivityIndicator size="small" color={theme.textMuted} />
+              ) : (
+                <RefreshCw size={18} strokeWidth={1.75} color={theme.textSubtle} />
+              )}
             </Pressable>
-          </View>
+          ) : (
+            <View style={{ width: 38 }} />
+          )}
         </View>
 
         <ScrollView
           contentContainerStyle={{
+            flexGrow: 1,
+            justifyContent: "center",
             paddingHorizontal: 24,
             paddingTop: 12,
-            paddingBottom: 116 + insets.bottom,
+            paddingBottom: 104 + insets.bottom,
             gap: 22,
           }}
           refreshControl={
@@ -282,27 +243,15 @@ export function TodayScreen() {
                     borderRadius: 22,
                     borderWidth: 1,
                     borderColor: "rgba(0, 0, 0, 0.04)",
-                    padding: 22,
-                    gap: 15,
+                    paddingHorizontal: 22,
+                    paddingVertical: 24,
+                    gap: 16,
                     opacity: pressed ? 0.95 : 1,
                     transform: [{ scale: pressed ? 0.985 : 1 }],
                   },
                   CARD_SHADOW,
                 ]}
               >
-                <Text
-                  style={{
-                    fontFamily: theme.sansMedium,
-                    fontSize: 11.5,
-                    color: theme.textSubtle,
-                    letterSpacing: 0.6,
-                    textTransform: "lowercase",
-                  }}
-                >
-                  {readyData.paragraph.localDate} ·{" "}
-                  {readyData.paragraph.genre.replace(/_/g, " ")}
-                </Text>
-
                 {readyData.paragraph.imageUrl && !imageFailed && imageHeaders ? (
                   <Animated.Image
                     key={readyData.paragraph.imageUrl}
@@ -333,7 +282,6 @@ export function TodayScreen() {
                       aspectRatio: 16 / 10,
                       borderRadius: 14,
                       backgroundColor: theme.surfaceMuted,
-                      ...(blackAndWhite ? { filter: [{ grayscale: 1 }] } : {}),
                     }}
                   />
                 ) : null}
@@ -351,12 +299,12 @@ export function TodayScreen() {
                 </Text>
 
                 <Text
-                  numberOfLines={3}
+                  numberOfLines={6}
                   ellipsizeMode="tail"
                   style={{
                     fontFamily: theme.sansRegular,
-                    fontSize: 15,
-                    lineHeight: 24,
+                    fontSize: 15.5,
+                    lineHeight: 25,
                     color: theme.textMuted,
                   }}
                 >
@@ -374,15 +322,14 @@ export function TodayScreen() {
                   <Text
                     style={{
                       fontFamily: theme.sansMedium,
-                      fontSize: 12.5,
+                      fontSize: 11.5,
                       color: theme.textSubtle,
+                      letterSpacing: 0.6,
+                      textTransform: "lowercase",
                     }}
                   >
-                    {readyData.paragraph.readCompletedAt
-                      ? "tap to read again"
-                      : `${readyData.targetWords.length} target ${
-                          readyData.targetWords.length === 1 ? "word" : "words"
-                        } · tap to read`}
+                    {readyData.paragraph.localDate} ·{" "}
+                    {readyData.paragraph.genre.replace(/_/g, " ")}
                   </Text>
 
                   <View
@@ -399,18 +346,6 @@ export function TodayScreen() {
                   </View>
                 </View>
               </Pressable>
-
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-                {readyData.targetWords.map((w) => (
-                  <WordPill
-                    key={w.id}
-                    label={w.lemma}
-                    highlighted={w.peekCount > 0 || w.markedFuzzy}
-                    onPress={() => handleWordPress(w)}
-                    style={{ paddingHorizontal: 16, paddingVertical: 10 }}
-                  />
-                ))}
-              </View>
 
               {readyData.paragraph.readCompletedAt ? (
                 <View
@@ -460,14 +395,6 @@ export function TodayScreen() {
             </>
           ) : null}
         </ScrollView>
-
-        <WordPeekSheet
-          visible={peekSheetOpen}
-          word={peekedWord}
-          onClose={() => setPeekSheetOpen(false)}
-          onClosed={() => setPeekedWord(null)}
-          onMarkFuzzy={handleMarkFuzzy}
-        />
       </View>
     </SharedTransitionBoundary>
   );

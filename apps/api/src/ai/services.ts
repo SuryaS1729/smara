@@ -15,7 +15,7 @@ import type { LlmProvider } from "./provider.js";
 
 const FLUX_SCHNELL_MODEL = "@cf/black-forest-labs/flux-1-schnell";
 const EDITORIAL_IMAGE_STYLE =
-  "minimalist editorial ink and soft muted watercolor illustration, warm restrained palette with crisp dark ink linework, clean white background, subtle paper grain, New Yorker spot art style, generous negative space, no text, no letters, no watermark";
+  "minimalist hand-drawn black ink pen editorial illustration on a pure solid plain white background, New Yorker magazine spot art style, delicate pen linework and light cross-hatching filled with soft muted pastel color washes, restrained dusty editorial tones like pale ochre, sage, slate blue, and soft terracotta, clean crisp white background with generous blank white negative space, no yellowed or off-white background, no neon or oversaturated colors, no text, no letters, no watermark";
 
 function decodeBase64ToBytes(base64: string): Uint8Array {
   const binary = atob(base64);
