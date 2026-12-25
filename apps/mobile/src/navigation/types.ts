@@ -11,6 +11,7 @@ export type MainTabParamList = {
 export type RootStackParamList = {
   SignIn: undefined;
   MainTabs: NavigatorScreenParams<MainTabParamList> | undefined;
+  Reading: undefined;
   Vault: undefined;
   Progress: undefined;
 };

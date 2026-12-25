@@ -65,7 +65,6 @@ export function ParagraphBody({
             key={`${word.id}-${idx}`}
             onPress={() => onPressWord(word)}
             style={{
-              backgroundColor: wasPeeked ? theme.warningSoft : theme.highlightBg,
               color: theme.text,
               fontFamily: theme.sansSemiBold,
               textDecorationLine: "underline",

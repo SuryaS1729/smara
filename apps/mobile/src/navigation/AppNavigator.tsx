@@ -15,6 +15,7 @@ import { authClient } from "../lib/auth-client";
 import { HomeScreen } from "../screens/HomeScreen";
 import { PracticeScreen } from "../screens/PracticeScreen";
 import { ProgressScreen } from "../screens/ProgressScreen";
+import { ReadingScreen } from "../screens/ReadingScreen";
 import SignInScreen from "../screens/SignInScreen";
 import { TodayScreen } from "../screens/TodayScreen";
 import { VaultScreen } from "../screens/VaultScreen";
@@ -50,6 +51,7 @@ const LINKING: LinkingOptions<RootStackParamList> = {
           Practice: "practice",
         },
       },
+      Reading: "reading",
       Vault: "vault",
       Progress: "progress",
     },
@@ -145,6 +147,15 @@ export function AppNavigator() {
                 name="MainTabs"
                 component={MainTabs}
                 options={{ gestureEnabled: false }}
+              />
+              <Stack.Screen
+                name="Reading"
+                component={ReadingScreen}
+                options={{
+                  gestureEnabled: true,
+                  animation: "fade",
+                  animationDuration: 220,
+                }}
               />
               <Stack.Screen
                 name="Vault"

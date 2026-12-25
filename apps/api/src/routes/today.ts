@@ -1,3 +1,4 @@
+import type { DailyParagraphRecord } from "@smara/core";
 import { and, eq, inArray } from "drizzle-orm";
 import { Hono } from "hono";
 import {
@@ -29,23 +30,19 @@ import {
 
 export const todayRoutes = new Hono<AppContext>();
 
-todayRoutes.get("/", async (c) => {
-  const db = c.get("db");
-  const user = c.get("user");
-  const nowMs = Date.now();
-
-  const result = await getOrCreateDailyParagraph(db, c.env, user.id, { nowMs });
-  if (result.status === "needs_words") {
-    return c.json(result);
-  }
-
-  const allWords = await loadUserWordsWithMemory(db, user.id, nowMs);
+async function buildTodayReadyResponse(
+  db: AppContext["Variables"]["db"],
+  userId: string,
+  paragraph: DailyParagraphRecord,
+  nowMs: number,
+) {
+  const allWords = await loadUserWordsWithMemory(db, userId, nowMs);
   const wordsById = new Map(allWords.map((w) => [w.id, w]));
 
   const events = await db
     .select()
     .from(paragraphWordEvents)
-    .where(eq(paragraphWordEvents.paragraphId, result.paragraph.id));
+    .where(eq(paragraphWordEvents.paragraphId, paragraph.id));
 
   const eventsByWordId = new Map(
     events.map((e) => [
@@ -54,7 +51,7 @@ todayRoutes.get("/", async (c) => {
     ]),
   );
 
-  const targetWords = result.paragraph.wordMappings
+  const targetWords = paragraph.wordMappings
     .map((m) => {
       const word = wordsById.get(m.wordId);
       if (!word) return null;
@@ -73,12 +70,27 @@ todayRoutes.get("/", async (c) => {
   );
   const recommendedExercises = rankExerciseQueue(allWords, peekedWordIds, nowMs, 3);
 
-  return c.json({
-    status: "ready",
-    paragraph: result.paragraph,
+  return {
+    status: "ready" as const,
+    paragraph,
     targetWords,
     recommendedExercises,
-  });
+  };
+}
+
+todayRoutes.get("/", async (c) => {
+  const db = c.get("db");
+  const user = c.get("user");
+  const nowMs = Date.now();
+
+  c.header("Cache-Control", "no-store");
+
+  const result = await getOrCreateDailyParagraph(db, c.env, user.id, { nowMs });
+  if (result.status === "needs_words") {
+    return c.json(result);
+  }
+
+  return c.json(await buildTodayReadyResponse(db, user.id, result.paragraph, nowMs));
 });
 
 todayRoutes.get("/:id/image", async (c) => {
@@ -314,9 +326,17 @@ todayRoutes.post("/:id/complete", async (c) => {
 todayRoutes.post("/:id/regenerate", async (c) => {
   const db = c.get("db");
   const user = c.get("user");
+  const nowMs = Date.now();
+
+  c.header("Cache-Control", "no-store");
+
   const result = await getOrCreateDailyParagraph(db, c.env, user.id, {
     forceRegenerate: true,
-    nowMs: Date.now(),
+    nowMs,
   });
-  return c.json(result);
+  if (result.status === "needs_words") {
+    return c.json(result);
+  }
+
+  return c.json(await buildTodayReadyResponse(db, user.id, result.paragraph, nowMs));
 });

@@ -15,7 +15,7 @@ import type { LlmProvider } from "./provider.js";
 
 const FLUX_SCHNELL_MODEL = "@cf/black-forest-labs/flux-1-schnell";
 const EDITORIAL_IMAGE_STYLE =
-  "minimalist black-and-white editorial ink illustration, clean white background, subtle paper grain, New Yorker spot art style, generous negative space, no text, no letters, no watermark";
+  "minimalist editorial ink and soft muted watercolor illustration, warm restrained palette with crisp dark ink linework, clean white background, subtle paper grain, New Yorker spot art style, generous negative space, no text, no letters, no watermark";
 
 function decodeBase64ToBytes(base64: string): Uint8Array {
   const binary = atob(base64);
@@ -27,7 +27,8 @@ function decodeBase64ToBytes(base64: string): Uint8Array {
 }
 
 /**
- * Generates a cohesive monochrome editorial spot illustration using Cloudflare
+ * Generates a cohesive editorial spot illustration (ink + muted watercolor,
+ * rendered grayscale on-device when B&W mode is enabled) using Cloudflare
  * Workers AI (FLUX.1 [schnell], 4 steps) and stores it in R2. Fails gracefully
  * returning null so paragraph delivery is never blocked.
  */

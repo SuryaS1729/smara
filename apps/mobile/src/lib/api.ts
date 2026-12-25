@@ -41,6 +41,7 @@ async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
     res = await fetch(`${API_BASE_URL}${path}`, {
       ...init,
       headers,
+      cache: "no-store",
       signal: init.signal ?? controller.signal,
       credentials: Platform.OS === "web" ? "include" : "omit",
     });
