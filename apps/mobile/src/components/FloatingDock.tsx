@@ -5,7 +5,7 @@ import React, { useEffect, useRef } from "react";
 import { Animated, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
-import { DOCK_SHADOW, useSmaraTheme } from "../theme";
+import { PILL_SHADOW, useSmaraTheme } from "../theme";
 
 interface FloatingDockProps extends BottomTabBarProps {
   onPressAdd: () => void;
@@ -146,7 +146,7 @@ export function FloatingDock({ state, navigation, onPressAdd }: FloatingDockProp
   const centerMorphAnim = useRef(new Animated.Value(isHome ? 1 : 0)).current;
 
   useEffect(() => {
-    Animated.parallel([
+    const animation = Animated.parallel([
       Animated.spring(slideAnim, {
         toValue: activeSlot * SLOT_STEP,
         damping: 32,
@@ -159,9 +159,12 @@ export function FloatingDock({ state, navigation, onPressAdd }: FloatingDockProp
         damping: 34,
         stiffness: 600,
         mass: 0.45,
+        overshootClamping: true,
         useNativeDriver: true,
       }),
-    ]).start();
+    ]);
+    animation.start();
+    return () => animation.stop();
   }, [activeSlot, isHome, slideAnim, centerMorphAnim]);
 
   const isReading = activeSlot === 0;
@@ -205,18 +208,22 @@ export function FloatingDock({ state, navigation, onPressAdd }: FloatingDockProp
   const plusScale = centerMorphAnim.interpolate({
     inputRange: [0, 1],
     outputRange: [0.55, 1],
+    extrapolate: "clamp",
   });
   const plusRotate = centerMorphAnim.interpolate({
     inputRange: [0, 1],
     outputRange: ["-45deg", "0deg"],
+    extrapolate: "clamp",
   });
   const homeOpacity = centerMorphAnim.interpolate({
     inputRange: [0, 1],
     outputRange: [1, 0],
+    extrapolate: "clamp",
   });
   const homeScale = centerMorphAnim.interpolate({
     inputRange: [0, 1],
     outputRange: [1, 0.55],
+    extrapolate: "clamp",
   });
 
   return (
@@ -233,17 +240,19 @@ export function FloatingDock({ state, navigation, onPressAdd }: FloatingDockProp
       <View
         style={[
           {
-            backgroundColor: theme.dockBg,
+            backgroundColor: theme.surface,
             borderRadius: 999,
+            borderWidth: 1,
+            borderColor: "rgba(0, 0, 0, 0.04)",
             padding: PILL_PADDING,
             flexDirection: "row",
             alignItems: "center",
             gap: SLOT_GAP,
           },
-          DOCK_SHADOW,
+          PILL_SHADOW,
         ]}
       >
-        {/* Sliding active white circle */}
+        {/* Sliding active indicator circle */}
         <Animated.View
           pointerEvents="none"
           style={{
@@ -253,7 +262,7 @@ export function FloatingDock({ state, navigation, onPressAdd }: FloatingDockProp
             width: SLOT_SIZE,
             height: SLOT_SIZE,
             borderRadius: SLOT_SIZE / 2,
-            backgroundColor: "#FFFFFF",
+            backgroundColor: theme.accentSoft,
             transform: [{ translateX: slideAnim }],
           }}
         />
@@ -261,6 +270,8 @@ export function FloatingDock({ state, navigation, onPressAdd }: FloatingDockProp
         {/* Slot 0: Daily Reading */}
         <Pressable
           onPress={handlePressReading}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: isReading }}
           accessibilityLabel="Daily reading"
           hitSlop={8}
           style={({ pressed }) => ({
@@ -269,11 +280,12 @@ export function FloatingDock({ state, navigation, onPressAdd }: FloatingDockProp
             borderRadius: SLOT_SIZE / 2,
             alignItems: "center",
             justifyContent: "center",
-            opacity: pressed ? 0.72 : 1,
+            opacity: pressed ? 0.76 : 1,
+            transform: [{ scale: pressed ? 0.92 : 1 }],
           })}
         >
           <ClipboardIcon
-            color={isReading ? "#444444" : "rgba(255, 255, 255, 0.85)"}
+            color={isReading ? theme.dockIcon : theme.dockIconMuted}
             height={18}
           />
         </Pressable>
@@ -281,6 +293,8 @@ export function FloatingDock({ state, navigation, onPressAdd }: FloatingDockProp
         {/* Slot 1: Add Word (on Home) / Home (on other screens) */}
         <Pressable
           onPress={handlePressCenter}
+          accessibilityRole={isHome ? "button" : "tab"}
+          accessibilityState={isHome ? undefined : { selected: false }}
           accessibilityLabel={isHome ? "Add a word" : "Home"}
           hitSlop={8}
           style={({ pressed }) => ({
@@ -289,6 +303,7 @@ export function FloatingDock({ state, navigation, onPressAdd }: FloatingDockProp
             borderRadius: SLOT_SIZE / 2,
             alignItems: "center",
             justifyContent: "center",
+            opacity: pressed ? 0.76 : 1,
             transform: [{ scale: pressed ? 0.92 : 1 }],
           })}
         >
@@ -300,7 +315,7 @@ export function FloatingDock({ state, navigation, onPressAdd }: FloatingDockProp
               transform: [{ scale: plusScale }, { rotate: plusRotate }],
             }}
           >
-            <Plus size={20} strokeWidth={2} color="#444444" />
+            <Plus size={20} strokeWidth={2} color={theme.dockIcon} />
           </Animated.View>
 
           <Animated.View
@@ -311,13 +326,15 @@ export function FloatingDock({ state, navigation, onPressAdd }: FloatingDockProp
               transform: [{ scale: homeScale }],
             }}
           >
-            <HomeIcon color="#FFFFFF" windowColor={theme.dockBg} size={18} />
+            <HomeIcon color={theme.dockIconMuted} windowColor={theme.surface} size={18} />
           </Animated.View>
         </Pressable>
 
         {/* Slot 2: Sentence Practice / Games */}
         <Pressable
           onPress={handlePressPractice}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: isPractice }}
           accessibilityLabel="Sentence practice"
           hitSlop={8}
           style={({ pressed }) => ({
@@ -326,11 +343,12 @@ export function FloatingDock({ state, navigation, onPressAdd }: FloatingDockProp
             borderRadius: SLOT_SIZE / 2,
             alignItems: "center",
             justifyContent: "center",
-            opacity: pressed ? 0.72 : 1,
+            opacity: pressed ? 0.76 : 1,
+            transform: [{ scale: pressed ? 0.92 : 1 }],
           })}
         >
           <GamesIcon
-            color={isPractice ? "#444444" : "rgba(255, 255, 255, 0.85)"}
+            color={isPractice ? theme.dockIcon : theme.dockIconMuted}
             size={18}
           />
         </Pressable>

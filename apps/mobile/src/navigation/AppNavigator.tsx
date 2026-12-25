@@ -1,14 +1,13 @@
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import {
   createNavigationContainerRef,
+  DefaultTheme,
   type LinkingOptions,
   NavigationContainer,
 } from "@react-navigation/native";
-import React, { useState } from "react";
-import { ActivityIndicator, Dimensions, View } from "react-native";
-import { interpolate, interpolateColor } from "react-native-reanimated";
-import Transition from "react-native-screen-transitions";
-import { createBlankStackNavigator } from "react-native-screen-transitions/react-navigation";
+import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import React, { useMemo, useState } from "react";
+import { ActivityIndicator, Easing, View } from "react-native";
 import { AddWordModal } from "../components/AddWordModal";
 import { FloatingDock } from "../components/FloatingDock";
 import { useSyncTimezone } from "../hooks/useWords";
@@ -23,28 +22,19 @@ import { useSmaraTheme } from "../theme";
 import { AddWordModalProvider, useAddWordModal } from "./AddWordContext";
 import type { MainTabParamList, RootStackParamList } from "./types";
 
-const Stack = createBlankStackNavigator<RootStackParamList>();
+const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
 export const navigationRef = createNavigationContainerRef<RootStackParamList>();
 
-const SCREEN_WIDTH = Dimensions.get("window").width;
+const FADE_DURATION_MS = 150;
 
 const TAB_TRANSITION_SPEC = {
-  animation: "spring" as const,
+  animation: "timing" as const,
   config: {
-    damping: 34,
-    stiffness: 460,
-    mass: 0.6,
-    overshootClamping: true,
-    restDisplacementThreshold: 0.01,
-    restSpeedThreshold: 0.01,
+    duration: FADE_DURATION_MS,
+    easing: Easing.out(Easing.cubic),
   },
-};
-
-const STACK_TRANSITION_SPEC = {
-  open: Transition.Specs.DefaultSpec,
-  close: Transition.Specs.DefaultSpec,
 };
 
 const LINKING: LinkingOptions<RootStackParamList> = {
@@ -76,24 +66,19 @@ function MainTabs() {
       backBehavior="initialRoute"
       screenOptions={{
         headerShown: false,
+        lazy: false,
         sceneStyle: {
           backgroundColor: theme.bg,
-          overflow: "hidden",
         },
         transitionSpec: TAB_TRANSITION_SPEC,
         sceneStyleInterpolator: ({ current }) => ({
           sceneStyle: {
             backgroundColor: theme.bg,
-            overflow: "hidden",
-            transform: [
-              {
-                translateX: current.progress.interpolate({
-                  inputRange: [-1, 0, 1],
-                  outputRange: [-SCREEN_WIDTH, 0, SCREEN_WIDTH],
-                  extrapolate: "clamp",
-                }),
-              },
-            ],
+            opacity: current.progress.interpolate({
+              inputRange: [-1, 0, 1],
+              outputRange: [0, 1, 0],
+              extrapolate: "clamp",
+            }),
           },
         }),
       }}
@@ -110,6 +95,21 @@ export function AppNavigator() {
   const { data: session, isPending } = authClient.useSession();
   const theme = useSmaraTheme();
   const [addVisible, setAddVisible] = useState(false);
+
+  const navTheme = useMemo(
+    () => ({
+      ...DefaultTheme,
+      colors: {
+        ...DefaultTheme.colors,
+        background: theme.bg,
+        card: theme.bg,
+        text: theme.text,
+        border: theme.border,
+        primary: theme.accent,
+      },
+    }),
+    [theme.bg, theme.text, theme.border, theme.accent],
+  );
 
   useSyncTimezone(Boolean(session?.user));
 
@@ -130,49 +130,13 @@ export function AppNavigator() {
 
   return (
     <AddWordModalProvider openAddWord={() => setAddVisible(true)}>
-      <NavigationContainer ref={navigationRef} linking={LINKING}>
+      <NavigationContainer ref={navigationRef} linking={LINKING} theme={navTheme}>
         <Stack.Navigator
           screenOptions={{
-            gestureEnabled: true,
-            gestureDirection: "horizontal",
-            transitionSpec: STACK_TRANSITION_SPEC,
-            screenStyleInterpolator: ({
-              progress,
-              next,
-              layouts: {
-                screen: { width },
-              },
-            }) => {
-              "worklet";
-
-              const translateX = interpolate(
-                progress,
-                [0, 1, 2],
-                [width, 0, -width * 0.24],
-                "clamp",
-              );
-              const scale = interpolate(progress, [0, 1, 2], [1, 1, 0.96], "clamp");
-              const backdropColor = interpolateColor(
-                progress,
-                [0, 1],
-                ["rgba(0, 0, 0, 0)", "rgba(0, 0, 0, 0.14)"],
-              );
-
-              return {
-                content: {
-                  style: {
-                    backgroundColor: theme.bg,
-                    overflow: "hidden",
-                    transform: [{ translateX }, { scale }],
-                  },
-                },
-                backdrop: {
-                  style: {
-                    backgroundColor: !next ? backdropColor : "rgba(0, 0, 0, 0)",
-                  },
-                },
-              };
-            },
+            headerShown: false,
+            animation: "fade",
+            animationDuration: FADE_DURATION_MS,
+            contentStyle: { backgroundColor: theme.bg },
           }}
         >
           {session ? (
@@ -182,28 +146,22 @@ export function AppNavigator() {
                 component={MainTabs}
                 options={{ gestureEnabled: false }}
               />
-              <Stack.Screen name="Vault" component={VaultScreen} />
-              <Stack.Screen name="Progress" component={ProgressScreen} />
+              <Stack.Screen
+                name="Vault"
+                component={VaultScreen}
+                options={{ gestureEnabled: true, animationMatchesGesture: true }}
+              />
+              <Stack.Screen
+                name="Progress"
+                component={ProgressScreen}
+                options={{ gestureEnabled: true, animationMatchesGesture: true }}
+              />
             </>
           ) : (
             <Stack.Screen
               name="SignIn"
               component={SignInScreen}
-              options={{
-                gestureEnabled: false,
-                transitionSpec: STACK_TRANSITION_SPEC,
-                screenStyleInterpolator: ({ progress }) => {
-                  "worklet";
-                  return {
-                    content: {
-                      style: {
-                        backgroundColor: theme.bg,
-                        opacity: interpolate(progress, [0, 1, 2], [0, 1, 0], "clamp"),
-                      },
-                    },
-                  };
-                },
-              }}
+              options={{ gestureEnabled: false }}
             />
           )}
         </Stack.Navigator>

@@ -14,7 +14,7 @@ import {
   Text,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { AppBottomSheet } from "../components/AppBottomSheet";
 import { InfiniteTickerRow, type TickerItem } from "../components/InfiniteTickerRow";
@@ -77,6 +77,7 @@ function EdgeFade({ side, bg }: { side: "left" | "right"; bg: string }) {
 
 export function HomeScreen() {
   const theme = useSmaraTheme();
+  const insets = useSafeAreaInsets();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const queryClient = useQueryClient();
   const { data: session } = authClient.useSession();
@@ -187,7 +188,16 @@ export function HomeScreen() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }}>
+    <View
+      style={{
+        flex: 1,
+        backgroundColor: theme.bg,
+        paddingTop: insets.top,
+        paddingBottom: insets.bottom,
+        paddingLeft: insets.left,
+        paddingRight: insets.right,
+      }}
+    >
       <View
         style={{
           flexDirection: "row",
@@ -506,7 +516,7 @@ export function HomeScreen() {
           </>
         ) : null}
       </AppBottomSheet>
-    </SafeAreaView>
+    </View>
   );
 }
 

@@ -13,7 +13,7 @@ import {
   Text,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppBottomSheet } from "../components/AppBottomSheet";
 import { ParagraphBody } from "../components/ParagraphBody";
 import { ScreenHeader } from "../components/ScreenHeader";
@@ -24,6 +24,7 @@ import { CARD_SHADOW, useSmaraTheme } from "../theme";
 
 export function TodayScreen() {
   const theme = useSmaraTheme();
+  const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const queryClient = useQueryClient();
   const { openAddWord } = useAddWordModal();
@@ -31,6 +32,7 @@ export function TodayScreen() {
   const [peekSheetOpen, setPeekSheetOpen] = useState(false);
   const [imageHeaders, setImageHeaders] = useState<Record<string, string> | null>(null);
   const [imageFailed, setImageFailed] = useState(false);
+  const [manualRefreshing, setManualRefreshing] = useState(false);
 
   const todayQuery = useQuery({
     queryKey: ["today"],
@@ -124,7 +126,15 @@ export function TodayScreen() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }}>
+    <View
+      style={{
+        flex: 1,
+        backgroundColor: theme.bg,
+        paddingTop: insets.top,
+        paddingLeft: insets.left,
+        paddingRight: insets.right,
+      }}
+    >
       <ScreenHeader
         onBack={() => navigation.navigate("MainTabs", { screen: "Home" })}
         right={
@@ -177,14 +187,15 @@ export function TodayScreen() {
         contentContainerStyle={{
           paddingHorizontal: 24,
           paddingTop: 10,
-          paddingBottom: 130,
+          paddingBottom: 116 + insets.bottom,
           gap: 22,
         }}
         refreshControl={
           <RefreshControl
-            refreshing={todayQuery.isRefetching}
+            refreshing={manualRefreshing}
             onRefresh={() => {
-              void todayQuery.refetch();
+              setManualRefreshing(true);
+              void todayQuery.refetch().finally(() => setManualRefreshing(false));
             }}
             tintColor={theme.textMuted}
           />
@@ -328,23 +339,33 @@ export function TodayScreen() {
                 {readyData.paragraph.localDate} · {readyData.paragraph.genre.replace(/_/g, " ")}
               </Text>
 
-              {readyData.paragraph.imageUrl && imageHeaders && !imageFailed ? (
-                <Image
-                  key={readyData.paragraph.imageUrl}
-                  source={{
-                    uri: `${API_BASE_URL}${readyData.paragraph.imageUrl}`,
-                    headers: imageHeaders,
-                  }}
-                  onError={() => setImageFailed(true)}
-                  resizeMode="cover"
-                  accessibilityLabel={`Illustration for ${readyData.paragraph.title}`}
+              {readyData.paragraph.imageUrl && !imageFailed ? (
+                <View
                   style={{
                     width: "100%",
                     aspectRatio: 16 / 10,
                     borderRadius: 16,
                     backgroundColor: theme.surfaceMuted,
+                    overflow: "hidden",
                   }}
-                />
+                >
+                  {imageHeaders ? (
+                    <Image
+                      key={readyData.paragraph.imageUrl}
+                      source={{
+                        uri: `${API_BASE_URL}${readyData.paragraph.imageUrl}`,
+                        headers: imageHeaders,
+                      }}
+                      onError={() => setImageFailed(true)}
+                      resizeMode="cover"
+                      accessibilityLabel={`Illustration for ${readyData.paragraph.title}`}
+                      style={{
+                        width: "100%",
+                        height: "100%",
+                      }}
+                    />
+                  ) : null}
+                </View>
               ) : null}
 
               <Text
@@ -371,6 +392,7 @@ export function TodayScreen() {
                   flexDirection: "row",
                   justifyContent: "space-between",
                   alignItems: "center",
+                  minHeight: 30,
                   marginTop: 2,
                 }}
               >
@@ -712,6 +734,6 @@ export function TodayScreen() {
           </>
         ) : null}
       </AppBottomSheet>
-    </SafeAreaView>
+    </View>
   );
 }

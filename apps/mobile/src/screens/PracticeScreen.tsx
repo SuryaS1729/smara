@@ -14,7 +14,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { smaraApi, type SubmitExerciseResponse } from "../lib/api";
 import { useAddWordModal } from "../navigation/AddWordContext";
@@ -29,6 +29,7 @@ const SCORE_LABELS: Record<1 | 2 | 3 | 4, string> = {
 
 export function PracticeScreen() {
   const theme = useSmaraTheme();
+  const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const queryClient = useQueryClient();
   const { openAddWord } = useAddWordModal();
@@ -36,6 +37,7 @@ export function PracticeScreen() {
   const [showHint, setShowHint] = useState(false);
   const [lastResult, setLastResult] = useState<SubmitExerciseResponse | null>(null);
   const [skippedIds, setSkippedIds] = useState<string[]>([]);
+  const [manualRefreshing, setManualRefreshing] = useState(false);
 
   const queueQuery = useQuery({
     queryKey: ["exercises"],
@@ -97,7 +99,15 @@ export function PracticeScreen() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }}>
+    <View
+      style={{
+        flex: 1,
+        backgroundColor: theme.bg,
+        paddingTop: insets.top,
+        paddingLeft: insets.left,
+        paddingRight: insets.right,
+      }}
+    >
       <ScreenHeader
         onBack={() => navigation.navigate("MainTabs", { screen: "Home" })}
         right={
@@ -129,15 +139,16 @@ export function PracticeScreen() {
           contentContainerStyle={{
             paddingHorizontal: 24,
             paddingTop: 10,
-            paddingBottom: 130,
+            paddingBottom: 116 + insets.bottom,
             gap: 22,
           }}
           refreshControl={
             <RefreshControl
-              refreshing={queueQuery.isRefetching}
+              refreshing={manualRefreshing}
               onRefresh={() => {
                 setSkippedIds([]);
-                void queueQuery.refetch();
+                setManualRefreshing(true);
+                void queueQuery.refetch().finally(() => setManualRefreshing(false));
               }}
               tintColor={theme.textMuted}
             />
@@ -601,6 +612,6 @@ export function PracticeScreen() {
           )}
         </ScrollView>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </View>
   );
 }

@@ -42,8 +42,8 @@ export const SMARA_THEME: SmaraTheme = {
   accent: "#333333",
   accentSoft: "#F2F2F2",
   dockBg: "#333333",
-  dockIcon: "#FFFFFF",
-  dockIconMuted: "rgba(255, 255, 255, 0.58)",
+  dockIcon: "#333333",
+  dockIconMuted: "#949494",
   highlightBg: "#F3F2EE",
   highlightBorder: "#222222",
   success: "#2D6A4F",
@@ -81,8 +81,7 @@ export const PILL_SHADOW: ViewStyle = Platform.select({
     shadowRadius: 14,
   },
   android: {
-    elevation: 4,
-    shadowColor: "rgba(0, 0, 0, 0.28)",
+    boxShadow: "0px 4px 12px 0px rgba(0, 0, 0, 0.06)",
   },
   default: {
     shadowColor: "#000000",
@@ -100,8 +99,7 @@ export const CARD_SHADOW: ViewStyle = Platform.select({
     shadowRadius: 20,
   },
   android: {
-    elevation: 3,
-    shadowColor: "rgba(0, 0, 0, 0.22)",
+    boxShadow: "0px 6px 18px 0px rgba(0, 0, 0, 0.045)",
   },
   default: {
     shadowColor: "#000000",
@@ -114,19 +112,18 @@ export const CARD_SHADOW: ViewStyle = Platform.select({
 export const DOCK_SHADOW: ViewStyle = Platform.select({
   ios: {
     shadowColor: "#000000",
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.18,
-    shadowRadius: 22,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.08,
+    shadowRadius: 16,
   },
   android: {
-    elevation: 8,
-    shadowColor: "rgba(0, 0, 0, 0.4)",
+    boxShadow: "0px 6px 16px 0px rgba(0, 0, 0, 0.07)",
   },
   default: {
     shadowColor: "#000000",
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.18,
-    shadowRadius: 22,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.08,
+    shadowRadius: 16,
   },
 }) as ViewStyle;
 
