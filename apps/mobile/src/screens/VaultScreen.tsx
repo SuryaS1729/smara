@@ -24,10 +24,6 @@ import { CARD_SHADOW, PILL_SHADOW, useSmaraTheme } from "../theme";
 
 const FILTERS = [
   { id: "all", label: "all" },
-  { id: "due", label: "due" },
-  { id: "struggling", label: "struggling" },
-  { id: "new", label: "new" },
-  { id: "mastered", label: "mastered" },
   { id: "archived", label: "archived" },
 ] as const;
 
@@ -343,7 +339,6 @@ export function VaultScreen() {
             </View>
           }
           renderItem={({ item }) => {
-            const recallPct = Math.round(item.retrievability * 100);
             return (
               <Pressable
                 onPress={() => openWordDetail(item)}
@@ -390,48 +385,14 @@ export function VaultScreen() {
                     </Text>
                   </View>
 
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-                    <View
-                      style={{
-                        backgroundColor:
-                          item.status === "mastered"
-                            ? theme.successSoft
-                            : item.memory.errorDebt >= 0.5
-                              ? theme.warningSoft
-                              : theme.surfaceMuted,
-                        paddingHorizontal: 10,
-                        paddingVertical: 4,
-                        borderRadius: 999,
-                      }}
-                    >
-                      <Text
-                        style={{
-                          fontFamily: theme.sansSemiBold,
-                          fontSize: 11,
-                          color:
-                            item.status === "mastered"
-                              ? theme.success
-                              : item.memory.errorDebt >= 0.5
-                                ? theme.warning
-                                : theme.textMuted,
-                        }}
-                      >
-                        {item.status === "archived"
-                          ? "archived"
-                          : item.status === "new"
-                            ? "new"
-                            : `${recallPct}%`}
-                      </Text>
-                    </View>
-                    <Pressable
-                      onPress={() => confirmDelete(item)}
-                      hitSlop={8}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Delete ${item.lemma}`}
-                    >
-                      <Trash2 size={15} color={theme.textSubtle} />
-                    </Pressable>
-                  </View>
+                  <Pressable
+                    onPress={() => confirmDelete(item)}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Delete ${item.lemma}`}
+                  >
+                    <Trash2 size={15} color={theme.textSubtle} />
+                  </Pressable>
                 </View>
 
                 <Text

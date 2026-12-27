@@ -1,6 +1,8 @@
 import type {
+  AiProviderChoice,
   DailyParagraphRecord,
   ErrorType,
+  ExerciseType,
   MasteryMetrics,
   UserPreferencesRecord,
   WordWithMemory,
@@ -72,18 +74,20 @@ export interface TodayTargetWord extends WordWithMemory {
   markedFuzzy: boolean;
 }
 
+export type TodayReadyResponse = {
+  status: "ready";
+  paragraph: DailyParagraphRecord;
+  targetWords: TodayTargetWord[];
+  recommendedExercises: WordWithMemory[];
+};
+
 export type TodayResponse =
   | {
       status: "needs_words";
       wordCount: number;
       minimumRequired: number;
     }
-  | {
-      status: "ready";
-      paragraph: DailyParagraphRecord;
-      targetWords: TodayTargetWord[];
-      recommendedExercises: WordWithMemory[];
-    };
+  | TodayReadyResponse;
 
 export interface ExerciseQueueItem {
   word: WordWithMemory;
@@ -91,6 +95,23 @@ export interface ExerciseQueueItem {
   paragraphId: string | null;
   wasPeekedToday: boolean;
   prompt: string;
+}
+
+export interface PracticePromptItem {
+  word: WordWithMemory;
+  exerciseType: ExerciseType;
+  paragraphId: string | null;
+  prompt: string;
+  choices?: string[];
+  correctIndex?: number;
+  explanation?: string;
+}
+
+export interface QuickRecallResponse {
+  memory: WordWithMemory["memory"] & {
+    status: string;
+    retrievability: number;
+  };
 }
 
 export interface SubmitExerciseResponse {
@@ -109,6 +130,24 @@ export interface SubmitExerciseResponse {
   };
 }
 
+export interface ParagraphArchiveItem {
+  id: string;
+  localDate: string;
+  title: string;
+  genre: string;
+  imageUrl: string | null;
+  readCompletedAt: number | null;
+  userLiked: number | null;
+  createdAt: number;
+}
+
+export interface AiProviderOption {
+  id: AiProviderChoice;
+  label: string;
+  model: string;
+  configured: boolean;
+}
+
 export interface StatsResponse {
   streakCount: number;
   lastActiveDate: string | null;
@@ -118,6 +157,7 @@ export interface StatsResponse {
     localDate: string;
     title: string;
     genre: string;
+    imageUrl: string | null;
     readCompletedAt: number | null;
   }>;
   recentExercises: Array<{
@@ -132,12 +172,22 @@ export interface StatsResponse {
 export const smaraApi = {
   getToday: () => apiFetch<TodayResponse>("/api/today"),
 
-  peekWord: (paragraphId: string, wordId: string, markedFuzzy?: boolean) =>
+  listArchive: () => apiFetch<{ issues: ParagraphArchiveItem[] }>("/api/today/archive"),
+
+  getParagraph: (paragraphId: string) =>
+    apiFetch<TodayReadyResponse>(`/api/today/${paragraphId}`),
+
+  peekWord: (
+    paragraphId: string,
+    wordId: string,
+    markedFuzzy?: boolean,
+    incrementPeek?: boolean,
+  ) =>
     apiFetch<{ ok: boolean; peekCount: number; markedFuzzy: boolean }>(
       `/api/today/${paragraphId}/peek`,
       {
         method: "POST",
-        body: JSON.stringify({ wordId, markedFuzzy }),
+        body: JSON.stringify({ wordId, markedFuzzy, incrementPeek }),
       },
     ),
 
@@ -189,23 +239,55 @@ export const smaraApi = {
   deleteWord: (wordId: string) =>
     apiFetch<{ ok: boolean }>(`/api/words/${wordId}`, { method: "DELETE" }),
 
-  getExerciseQueue: () =>
-    apiFetch<{ queue: ExerciseQueueItem[] }>("/api/exercises/queue"),
+  quickRecallWord: (wordId: string, remembered: boolean) =>
+    apiFetch<QuickRecallResponse>(`/api/words/${wordId}/recall`, {
+      method: "POST",
+      body: JSON.stringify({ remembered }),
+    }),
+
+  getExerciseQueue: (focusWordId?: string) => {
+    const qs = focusWordId ? `?wordId=${encodeURIComponent(focusWordId)}` : "";
+    return apiFetch<{ queue: ExerciseQueueItem[] }>(`/api/exercises/queue${qs}`);
+  },
+
+  getPracticePrompt: (options?: {
+    wordId?: string;
+    exclude?: string[];
+    type?: ExerciseType;
+  }) => {
+    const params = new URLSearchParams();
+    if (options?.wordId) params.set("wordId", options.wordId);
+    if (options?.exclude && options.exclude.length > 0) {
+      params.set("exclude", options.exclude.join(","));
+    }
+    if (options?.type) params.set("type", options.type);
+    const qs = params.toString();
+    return apiFetch<{ prompt: PracticePromptItem | null }>(
+      `/api/exercises/prompt${qs ? `?${qs}` : ""}`,
+    );
+  },
 
   submitExercise: (payload: {
     wordId: string;
     paragraphId?: string | null;
+    exerciseType?: ExerciseType;
     prompt: string;
     userResponse: string;
+    isCorrect?: boolean;
+    usedHint?: boolean;
+    explanation?: string;
   }) =>
     apiFetch<SubmitExerciseResponse>("/api/exercises/submit", {
       method: "POST",
       body: JSON.stringify({
         wordId: payload.wordId,
         paragraphId: payload.paragraphId ?? undefined,
-        exerciseType: "write_sentence",
+        exerciseType: payload.exerciseType ?? "write_sentence",
         prompt: payload.prompt,
         userResponse: payload.userResponse,
+        isCorrect: payload.isCorrect,
+        usedHint: payload.usedHint,
+        explanation: payload.explanation,
       }),
     }),
 
@@ -215,6 +297,7 @@ export const smaraApi = {
     apiFetch<{
       preferences: UserPreferencesRecord;
       availableGenres: Array<{ id: string; label: string }>;
+      availableProviders?: AiProviderOption[];
     }>("/api/preferences"),
 
   updatePreferences: (patch: Partial<UserPreferencesRecord>) =>

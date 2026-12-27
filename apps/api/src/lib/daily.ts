@@ -86,7 +86,7 @@ export async function getOrCreateDailyParagraph(
     nowMs,
   );
 
-  const provider = createLlmProvider(env);
+  const provider = createLlmProvider(env, prefs.aiProvider);
   const { output, modelUsed } = await generateDailyParagraphWithLlm(provider, selectedWords, genre);
 
   if (existing && options?.forceRegenerate) {

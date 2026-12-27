@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { Alert } from "react-native";
 import { Easing, SharedTransition } from "react-native-reanimated";
-import { getAuthHeaders, smaraApi } from "../lib/api";
+import { getAuthHeaders, smaraApi, type TodayReadyResponse } from "../lib/api";
 
 export const STORY_IMAGE_TRANSITION = SharedTransition.duration(320).easing(
   Easing.out(Easing.cubic),
@@ -34,6 +34,44 @@ export function useTodayReadingQuery() {
   };
 }
 
+export function useParagraphReadingQuery(paragraphId?: string) {
+  const isArchive = Boolean(paragraphId);
+
+  const todayQuery = useQuery({
+    queryKey: ["today"],
+    queryFn: smaraApi.getToday,
+    enabled: !isArchive,
+  });
+
+  const archiveQuery = useQuery({
+    queryKey: ["paragraph", paragraphId],
+    queryFn: () => smaraApi.getParagraph(paragraphId!),
+    enabled: isArchive,
+  });
+
+  const readyData: TodayReadyResponse | null = isArchive
+    ? archiveQuery.data ?? null
+    : todayQuery.data?.status === "ready"
+      ? todayQuery.data
+      : null;
+
+  const authHeadersQuery = useQuery({
+    queryKey: ["auth-headers"],
+    queryFn: getAuthHeaders,
+    enabled: Boolean(readyData?.paragraph.imageUrl),
+    staleTime: 5 * 60_000,
+  });
+
+  return {
+    isLoading: isArchive ? archiveQuery.isLoading : todayQuery.isLoading,
+    error: isArchive ? archiveQuery.error : todayQuery.error,
+    refetch: isArchive ? archiveQuery.refetch : todayQuery.refetch,
+    isArchive,
+    readyData,
+    imageHeaders: authHeadersQuery.data ?? null,
+  };
+}
+
 export function useTodayMutations() {
   const queryClient = useQueryClient();
 
@@ -42,13 +80,16 @@ export function useTodayMutations() {
       paragraphId,
       wordId,
       markedFuzzy,
+      incrementPeek,
     }: {
       paragraphId: string;
       wordId: string;
       markedFuzzy?: boolean;
-    }) => smaraApi.peekWord(paragraphId, wordId, markedFuzzy),
-    onSuccess: () => {
+      incrementPeek?: boolean;
+    }) => smaraApi.peekWord(paragraphId, wordId, markedFuzzy, incrementPeek),
+    onSuccess: (_res, vars) => {
       queryClient.invalidateQueries({ queryKey: ["today"] });
+      queryClient.invalidateQueries({ queryKey: ["paragraph", vars.paragraphId] });
       queryClient.invalidateQueries({ queryKey: ["exercises"] });
     },
   });
@@ -61,9 +102,11 @@ export function useTodayMutations() {
       paragraphId: string;
       userLiked?: -1 | 0 | 1;
     }) => smaraApi.completeParagraph(paragraphId, userLiked),
-    onSuccess: () => {
+    onSuccess: (_res, vars) => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       queryClient.invalidateQueries({ queryKey: ["today"] });
+      queryClient.invalidateQueries({ queryKey: ["paragraph", vars.paragraphId] });
+      queryClient.invalidateQueries({ queryKey: ["archive"] });
       queryClient.invalidateQueries({ queryKey: ["stats"] });
       queryClient.invalidateQueries({ queryKey: ["words"] });
     },
@@ -89,6 +132,7 @@ export function useTodayMutations() {
       }
       void queryClient.invalidateQueries({ queryKey: ["exercises"] });
       void queryClient.invalidateQueries({ queryKey: ["stats"] });
+      void queryClient.invalidateQueries({ queryKey: ["archive"] });
     },
     onError: (err) => {
       Alert.alert(

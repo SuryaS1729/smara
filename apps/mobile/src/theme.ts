@@ -23,6 +23,8 @@ export interface SmaraTheme {
   danger: string;
   dangerSoft: string;
   serifFont: string;
+  serifBodyRegular: string;
+  serifBodySemiBold: string;
   brandFont: string;
   legalFont: string;
   sansRegular: string;
@@ -44,15 +46,17 @@ export const SMARA_THEME: SmaraTheme = {
   dockBg: "#333333",
   dockIcon: "#333333",
   dockIconMuted: "#949494",
-  highlightBg: "#F3F2EE",
+  highlightBg: "rgba(252, 246, 185, 0.35)",
   highlightBorder: "#222222",
   success: "#2D6A4F",
   successSoft: "#EDF6F0",
   warning: "#A66A15",
-  warningSoft: "#FDF4E3",
+  warningSoft: "rgba(245, 224, 145, 0.32)",
   danger: "#B83B3B",
   dangerSoft: "#FCECEC",
   serifFont: "Recoleta",
+  serifBodyRegular: "Newsreader_400Regular",
+  serifBodySemiBold: "Newsreader_600SemiBold",
   brandFont: "Grandstander_400Regular",
   legalFont: "PoorStory_400Regular",
   sansRegular: "Inter_400Regular",

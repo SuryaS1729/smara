@@ -1,5 +1,9 @@
 import { GoogleGenAI } from "@google/genai/web";
+import type { AiProviderChoice } from "@smara/core";
 import type { Env, LlmProviderKind } from "../env.js";
+
+export const DEFAULT_GEMINI_MODEL = "models/gemini-3.8-flash";
+export const DEFAULT_SARVAM_MODEL = "sarvam-105b-conversations";
 
 export interface LlmCompletionRequest {
   system: string;
@@ -23,8 +27,12 @@ export interface LlmProvider {
   complete(req: LlmCompletionRequest): Promise<LlmCompletionResponse>;
 }
 
+function stripThinkBlocks(raw: string): string {
+  return raw.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+}
+
 function stripJsonFences(raw: string): string {
-  const trimmed = raw.trim();
+  const trimmed = stripThinkBlocks(raw);
   const fenced = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
   if (fenced?.[1]) return fenced[1].trim();
   const firstBrace = trimmed.indexOf("{");
@@ -290,6 +298,75 @@ class GeminiProvider implements LlmProvider {
   }
 }
 
+class SarvamProvider implements LlmProvider {
+  readonly kind = "sarvam" as const;
+  readonly model: string;
+  private readonly apiKey: string;
+  private readonly baseUrl: string;
+
+  constructor(apiKey: string, model: string, baseUrl?: string) {
+    this.apiKey = apiKey;
+    this.model = model;
+    this.baseUrl = (baseUrl ?? "https://api.sarvam.ai/v2").replace(/\/$/, "");
+  }
+
+  async complete(req: LlmCompletionRequest): Promise<LlmCompletionResponse> {
+    const controller = new AbortController();
+    const timeoutMs = req.timeoutMs ?? 15_000;
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+    let res: Response;
+    try {
+      res = await fetch(`${this.baseUrl}/chat/completions`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "api-subscription-key": this.apiKey,
+        },
+        body: JSON.stringify({
+          model: this.model,
+          max_tokens: Math.max(req.maxTokens, 512),
+          temperature: req.temperature,
+          ...(req.topP !== undefined ? { top_p: req.topP } : {}),
+          ...(req.jsonMode ? { response_format: { type: "json_object" } } : {}),
+          messages: [
+            { role: "system", content: req.system },
+            { role: "user", content: req.user },
+          ],
+        }),
+        signal: controller.signal,
+      });
+    } catch (err) {
+      if (err instanceof Error && err.name === "AbortError") {
+        throw new Error(`Sarvam API request timed out after ${timeoutMs}ms`);
+      }
+      throw err;
+    } finally {
+      clearTimeout(timeoutId);
+    }
+
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(`Sarvam API error (${res.status}): ${errText}`);
+    }
+
+    const data = (await res.json()) as {
+      choices?: Array<{ message?: { content?: string | null } }>;
+      model?: string;
+    };
+    const rawText = data.choices?.[0]?.message?.content;
+    const text = rawText ? stripThinkBlocks(rawText) : "";
+    if (!text) {
+      throw new Error("Sarvam API returned empty content");
+    }
+
+    return {
+      text: req.jsonMode ? stripJsonFences(text) : text,
+      modelUsed: data.model ?? this.model,
+    };
+  }
+}
+
 /**
  * Deterministic local fallback when LLM_PROVIDER="mock" or no API key is set in local dev.
  */
@@ -305,11 +382,34 @@ class MockProvider implements LlmProvider {
   }
 }
 
-export function createLlmProvider(env: Env): LlmProvider {
-  const provider = env.LLM_PROVIDER ?? "gemini";
-  const apiKey = env.LLM_API_KEY?.trim();
+export function createLlmProvider(
+  env: Env,
+  preferredProvider?: AiProviderChoice,
+): LlmProvider {
+  if (env.LLM_PROVIDER === "mock") {
+    return new MockProvider();
+  }
 
-  if (provider === "mock" || !apiKey) {
+  const provider = preferredProvider ?? env.LLM_PROVIDER ?? "sarvam";
+
+  if (provider === "sarvam") {
+    const sarvamKey = env.SARVAM_API_KEY?.trim();
+    if (!sarvamKey) {
+      if (preferredProvider === "sarvam" && env.LLM_API_KEY?.trim()) {
+        throw new Error("Sarvam API key is not configured on the server.");
+      }
+      return new MockProvider();
+    }
+    const sarvamModel = env.SARVAM_MODEL?.trim() || DEFAULT_SARVAM_MODEL;
+    const sarvamBaseUrl = env.SARVAM_BASE_URL?.trim();
+    return new SarvamProvider(sarvamKey, sarvamModel, sarvamBaseUrl);
+  }
+
+  const apiKey = env.LLM_API_KEY?.trim();
+  if (!apiKey) {
+    if (preferredProvider === "gemini" && env.SARVAM_API_KEY?.trim()) {
+      throw new Error("Gemini API key is not configured on the server.");
+    }
     return new MockProvider();
   }
 
@@ -318,7 +418,12 @@ export function createLlmProvider(env: Env): LlmProvider {
   }
 
   if (provider === "gemini") {
-    return new GeminiProvider(apiKey, env.LLM_MODEL ?? "models/gemini-3.8-flash", env.LLM_BASE_URL);
+    const geminiModel =
+      (env.LLM_MODEL?.trim()?.includes("gemini") ? env.LLM_MODEL.trim() : undefined) ||
+      DEFAULT_GEMINI_MODEL;
+    const geminiBaseUrl =
+      env.LLM_PROVIDER === "gemini" || !env.LLM_PROVIDER ? env.LLM_BASE_URL?.trim() : undefined;
+    return new GeminiProvider(apiKey, geminiModel, geminiBaseUrl);
   }
 
   return new OpenAiCompatibleProvider(apiKey, env.LLM_MODEL ?? "gpt-6-luna", env.LLM_BASE_URL);

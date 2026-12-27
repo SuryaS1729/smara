@@ -19,7 +19,11 @@ export function deriveWordStatus(
 ): WordStatus {
   if (currentStatus === "archived") return "archived";
   if (memory.reps === 0 && memory.lastExposedAt === null) return "new";
-  if (memory.productionVerified && memory.stability >= 21 && retrievability >= 0.85) {
+  if (
+    memory.stability >= 21 &&
+    retrievability >= 0.85 &&
+    (memory.productionVerified || memory.passiveStreak >= 4)
+  ) {
     return "mastered";
   }
   if (memory.fsrsState === 1 || memory.fsrsState === 3 || memory.errorDebt >= 0.8) {
@@ -71,7 +75,7 @@ export function computeMasteryMetrics(
     }
 
     const stabilityFactor = Math.min(1, Math.log2(1 + Math.max(0, item.memory.stability)) / 5);
-    const activeBonus = item.memory.productionVerified ? 1 : 0.72;
+    const activeBonus = item.memory.productionVerified ? 1 : 0.88;
     strengthSum += item.retrievability * stabilityFactor * activeBonus;
     retrievabilitySum += item.retrievability;
   }

@@ -41,6 +41,11 @@ export const UpdateWordInputSchema = z.object({
 export const PeekWordInputSchema = z.object({
   wordId: z.string().min(1),
   markedFuzzy: z.boolean().optional(),
+  incrementPeek: z.boolean().optional(),
+});
+
+export const QuickRecallInputSchema = z.object({
+  remembered: z.boolean(),
 });
 
 export const CompleteParagraphInputSchema = z.object({
@@ -53,7 +58,12 @@ export const SubmitExerciseInputSchema = z.object({
   exerciseType: ExerciseTypeSchema.default("write_sentence"),
   prompt: z.string().trim().min(1).max(500),
   userResponse: z.string().trim().min(1).max(1000),
+  isCorrect: z.boolean().optional(),
+  usedHint: z.boolean().optional(),
+  explanation: z.string().trim().max(400).optional(),
 });
+
+export const AiProviderChoiceSchema = z.enum(["gemini", "sarvam"]);
 
 export const UpdatePreferencesInputSchema = z.object({
   timezone: z.string().trim().min(1).max(80).optional(),
@@ -61,6 +71,7 @@ export const UpdatePreferencesInputSchema = z.object({
   wordsPerParagraph: z.number().int().min(3).max(8).optional(),
   dailyNewWordCap: z.number().int().min(1).max(5).optional(),
   preferredGenres: z.array(z.string().min(1)).max(10).optional(),
+  aiProvider: AiProviderChoiceSchema.optional(),
   expoPushToken: z.string().trim().min(1).max(255).nullable().optional(),
 });
 
@@ -98,6 +109,14 @@ export const ExerciseGradeOutputSchema = z.object({
   naturalRewrite: z.string().max(400).nullable().default(null),
 });
 
+export const QuickChallengeOutputSchema = z.object({
+  prompt: z.string().min(10).max(500),
+  correctOption: z.string().min(1).max(300),
+  distractors: z.array(z.string().min(1).max(300)).min(2).max(3),
+  explanation: z.string().min(1).max(320),
+});
+
 export type WordEnrichmentOutput = z.infer<typeof WordEnrichmentOutputSchema>;
 export type ParagraphGenerationOutput = z.infer<typeof ParagraphGenerationOutputSchema>;
 export type ExerciseGradeOutput = z.infer<typeof ExerciseGradeOutputSchema>;
+export type QuickChallengeOutput = z.infer<typeof QuickChallengeOutputSchema>;

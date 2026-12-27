@@ -12,7 +12,9 @@ import { AddWordModal } from "../components/AddWordModal";
 import { FloatingDock } from "../components/FloatingDock";
 import { useSyncTimezone } from "../hooks/useWords";
 import { authClient } from "../lib/auth-client";
+import { EarlierIssuesScreen } from "../screens/EarlierIssuesScreen";
 import { HomeScreen } from "../screens/HomeScreen";
+import { PaywallScreen } from "../screens/PaywallScreen";
 import { PracticeScreen } from "../screens/PracticeScreen";
 import { ProgressScreen } from "../screens/ProgressScreen";
 import { ReadingScreen } from "../screens/ReadingScreen";
@@ -52,8 +54,10 @@ const LINKING: LinkingOptions<RootStackParamList> = {
         },
       },
       Reading: "reading",
+      EarlierIssues: "issues",
       Vault: "vault",
       Progress: "progress",
+      Paywall: "pro",
     },
   },
 };
@@ -158,6 +162,11 @@ export function AppNavigator() {
                 }}
               />
               <Stack.Screen
+                name="EarlierIssues"
+                component={EarlierIssuesScreen}
+                options={{ gestureEnabled: true, animationMatchesGesture: true }}
+              />
+              <Stack.Screen
                 name="Vault"
                 component={VaultScreen}
                 options={{ gestureEnabled: true, animationMatchesGesture: true }}
@@ -166,6 +175,15 @@ export function AppNavigator() {
                 name="Progress"
                 component={ProgressScreen}
                 options={{ gestureEnabled: true, animationMatchesGesture: true }}
+              />
+              <Stack.Screen
+                name="Paywall"
+                component={PaywallScreen}
+                options={{
+                  presentation: "modal",
+                  animation: "slide_from_bottom",
+                  gestureEnabled: true,
+                }}
               />
             </>
           ) : (

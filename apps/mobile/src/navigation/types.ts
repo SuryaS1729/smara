@@ -5,15 +5,17 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 export type MainTabParamList = {
   Today: undefined;
   Home: undefined;
-  Practice: undefined;
+  Practice: { focusWordId?: string } | undefined;
 };
 
 export type RootStackParamList = {
   SignIn: undefined;
   MainTabs: NavigatorScreenParams<MainTabParamList> | undefined;
-  Reading: undefined;
+  Reading: { paragraphId?: string } | undefined;
+  EarlierIssues: undefined;
   Vault: undefined;
   Progress: undefined;
+  Paywall: undefined;
 };
 
 export type MainTabScreenProps<T extends keyof MainTabParamList> = CompositeScreenProps<

@@ -1,7 +1,9 @@
 # Smara
 
 An English vocabulary retention app built as a **Turborepo** monorepo (`pnpm` workspaces):
-- **`apps/mobile`** — Expo SDK 58 (React Native + Expo Router + TanStack Query + Better Auth Expo client)
+- **`apps/web`** — React + Vite + TanStack Query + React Router + Better Auth web app (full feature parity with mobile)
+- **`apps/extension`** — Manifest V3 Chrome/Edge/Brave extension with right-click **"Save to Smara"** context menu, sentence context capture, Shadow DOM toast feedback, and quick-save popup
+- **`apps/mobile`** — Expo SDK 58 (React Native + TanStack Query + Better Auth Expo client)
 - **`apps/api`** — Cloudflare Workers + Hono + Cloudflare D1 (Drizzle ORM) + Better Auth (Google OAuth) + Pluggable LLM provider + hourly Cron pre-generator
 - **`packages/core`** — Shared TypeScript Dual-Signal FSRS-7 memory engine, 2-stage coherence word selector, mastery metrics, micro-genres, and Zod schemas
 
@@ -23,15 +25,23 @@ Fill in:
 pnpm db:migrate:local
 ```
 
-### 3. Run API & Mobile App
+### 3. Run API, Web App, Extension & Mobile App
 ```bash
 # Terminal 1 — Cloudflare Workers API (http://localhost:8787)
 pnpm dev:api
 
-# Terminal 2 — Expo mobile app
+# Terminal 2 — React + Vite Web App (http://localhost:5173)
+cp apps/web/.env.example apps/web/.env
+pnpm dev:web
+
+# Terminal 3 (optional) — Build Browser Extension (outputs to apps/extension/dist)
+pnpm build:extension
+
+# Terminal 4 (optional) — Expo mobile app
 cp apps/mobile/.env.example apps/mobile/.env
 pnpm dev:mobile
 ```
+> **Loading the Browser Extension:** Run `pnpm build:extension`, open `chrome://extensions` (or `edge://extensions` / `brave://extensions`), enable **Developer mode**, click **Load unpacked**, and select `apps/extension/dist`. Sign in on the Smara web app (`http://localhost:5173`), then highlight any word or phrase on any website, right-click, and choose **Save to Smara** (or press `Alt+Shift+S`).
 > **Testing on a physical phone:** Set `EXPO_PUBLIC_API_URL` in `apps/mobile/.env` and `BETTER_AUTH_URL` in `apps/api/.dev.vars` to your machine's LAN IP (or tunnel URL) and add that callback URI to Google Cloud Console.
 
 ---

@@ -3,17 +3,22 @@ import { Hono } from "hono";
 import {
   BulkCreateWordsInputSchema,
   CreateWordInputSchema,
+  QuickRecallInputSchema,
   UpdateWordInputSchema,
+  applyMemorySignal,
+  computeRetrievability,
   createInitialWordMemory,
   deriveWordStatus,
+  getFsrsScheduler,
 } from "@smara/core";
 import { createLlmProvider } from "../ai/provider.js";
 import { enrichWordWithLlm } from "../ai/services.js";
 import type { Database } from "../db/index.js";
-import { wordMemory, words } from "../db/schema.js";
+import { mapMemoryRow, mapWordRow } from "../db/index.js";
+import { reviewLogs, wordMemory, words } from "../db/schema.js";
 import type { AppContext, Env } from "../env.js";
 import { lookupDictionaryWord } from "../lib/dictionary.js";
-import { generateId, loadUserWordsWithMemory } from "../lib/helpers.js";
+import { ensureUserPreferences, generateId, loadUserWordsWithMemory } from "../lib/helpers.js";
 
 async function enrichWordInBackground(
   db: Database,
@@ -27,7 +32,8 @@ async function enrichWordInBackground(
   },
 ): Promise<void> {
   try {
-    const provider = createLlmProvider(env);
+    const prefs = await ensureUserPreferences(db, params.userId);
+    const provider = createLlmProvider(env, prefs.aiProvider);
     const enriched = await enrichWordWithLlm(
       provider,
       params.lemma,
@@ -351,6 +357,88 @@ wordsRoutes.patch("/:id", async (c) => {
     .where(and(eq(words.id, wordId), eq(words.userId, user.id)));
 
   return c.json({ ok: true });
+});
+
+wordsRoutes.post("/:id/recall", async (c) => {
+  const db = c.get("db");
+  const user = c.get("user");
+  const wordId = c.req.param("id");
+  const body = await c.req.json();
+  const parsed = QuickRecallInputSchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json({ error: "Invalid recall payload", details: parsed.error.flatten() }, 400);
+  }
+
+  const wordRow = await db
+    .select()
+    .from(words)
+    .where(and(eq(words.id, wordId), eq(words.userId, user.id)))
+    .get();
+
+  if (!wordRow) {
+    return c.json({ error: "Word not found" }, 404);
+  }
+
+  const memRow = await db
+    .select()
+    .from(wordMemory)
+    .where(and(eq(wordMemory.wordId, wordId), eq(wordMemory.userId, user.id)))
+    .get();
+
+  if (!memRow) {
+    return c.json({ error: "Word memory record not found" }, 404);
+  }
+
+  const word = mapWordRow(wordRow);
+  const currentMem = mapMemoryRow(memRow);
+  const nowMs = Date.now();
+  const scheduler = await getFsrsScheduler();
+
+  const signal = parsed.data.remembered
+    ? ({ source: "passive_read" } as const)
+    : ({ source: "peek_lapse", peekCount: 1, markedFuzzy: true } as const);
+
+  const { nextMemory, reviewLog } = await applyMemorySignal(currentMem, signal, nowMs, scheduler);
+  const nextRetrievability = await computeRetrievability(nextMemory, nowMs, scheduler);
+  const nextStatus = deriveWordStatus(nextMemory, nextRetrievability, word.status);
+
+  await db.batch([
+    db
+      .update(wordMemory)
+      .set({
+        fsrsState: nextMemory.fsrsState,
+        stability: nextMemory.stability,
+        stabilityFast: nextMemory.stabilityFast,
+        difficulty: nextMemory.difficulty,
+        elapsedDays: nextMemory.elapsedDays,
+        scheduledDays: nextMemory.scheduledDays,
+        reps: nextMemory.reps,
+        lapses: nextMemory.lapses,
+        dueAt: nextMemory.dueAt,
+        lastReviewAt: nextMemory.lastReviewAt,
+        lastExposedAt: nextMemory.lastExposedAt,
+        passiveStreak: nextMemory.passiveStreak,
+        productionVerified: nextMemory.productionVerified ? 1 : 0,
+        errorDebt: nextMemory.errorDebt,
+        lastErrorType: nextMemory.lastErrorType,
+        lastErrorNote: nextMemory.lastErrorNote,
+        updatedAt: nowMs,
+      })
+      .where(eq(wordMemory.wordId, word.id)),
+    db.update(words).set({ status: nextStatus }).where(eq(words.id, word.id)),
+    db.insert(reviewLogs).values({
+      id: generateId(),
+      ...reviewLog,
+    }),
+  ]);
+
+  return c.json({
+    memory: {
+      ...nextMemory,
+      status: nextStatus,
+      retrievability: nextRetrievability,
+    },
+  });
 });
 
 wordsRoutes.delete("/:id", async (c) => {

@@ -1,6 +1,6 @@
 import type { Database } from "./db/index.js";
 
-export type LlmProviderKind = "anthropic" | "openai-compatible" | "gemini" | "mock";
+export type LlmProviderKind = "anthropic" | "openai-compatible" | "gemini" | "sarvam" | "mock";
 
 export interface Env {
   DB: D1Database;
@@ -16,6 +16,9 @@ export interface Env {
   LLM_MODEL?: string;
   LLM_API_KEY?: string;
   LLM_BASE_URL?: string;
+  SARVAM_API_KEY?: string;
+  SARVAM_MODEL?: string;
+  SARVAM_BASE_URL?: string;
   CORS_ORIGINS?: string;
 }
 

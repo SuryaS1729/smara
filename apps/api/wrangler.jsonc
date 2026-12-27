@@ -29,7 +29,8 @@
     "crons": ["0 * * * *"]
   },
   "vars": {
-    "LLM_PROVIDER": "gemini",
+    "LLM_PROVIDER": "sarvam",
+    "SARVAM_MODEL": "sarvam-105b-conversations",
     "LLM_MODEL": "models/gemini-3.8-flash",
     "BETTER_AUTH_URL": "http://localhost:8787"
   }

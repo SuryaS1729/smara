@@ -8,7 +8,6 @@ import type {
 } from "./types.js";
 
 const MS_PER_DAY = 86_400_000;
-const PASSIVE_UNVERIFIED_MAX_DAYS = 14;
 
 type ScheduleStatus = "new" | "learning" | "review";
 
@@ -186,18 +185,9 @@ export async function applyMemorySignal(
   const elapsedDays =
     memory.lastReviewAt !== null ? Math.max(0, (nowMs - memory.lastReviewAt) / MS_PER_DAY) : 0;
 
-  let nextScheduledDays = reviewed.card.scheduledDays;
-  let nextDueAt = reviewed.card.dueAt.getTime();
-  let nextStability = reviewed.card.stability;
-
-  // Cap passive-only growth until the learner proves active usage in an exercise
-  if (signal.source === "passive_read" && !memory.productionVerified) {
-    if (nextScheduledDays > PASSIVE_UNVERIFIED_MAX_DAYS) {
-      nextScheduledDays = PASSIVE_UNVERIFIED_MAX_DAYS;
-      nextDueAt = nowMs + PASSIVE_UNVERIFIED_MAX_DAYS * MS_PER_DAY;
-    }
-    nextStability = Math.min(nextStability, PASSIVE_UNVERIFIED_MAX_DAYS);
-  }
+  const nextScheduledDays = reviewed.card.scheduledDays;
+  const nextDueAt = reviewed.card.dueAt.getTime();
+  const nextStability = reviewed.card.stability;
 
   let nextPassiveStreak = memory.passiveStreak;
   let nextProductionVerified = memory.productionVerified;

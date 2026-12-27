@@ -8,6 +8,10 @@ import {
   Inter_600SemiBold,
   Inter_700Bold,
 } from "@expo-google-fonts/inter";
+import {
+  Newsreader_400Regular,
+  Newsreader_600SemiBold,
+} from "@expo-google-fonts/newsreader";
 import { PoorStory_400Regular } from "@expo-google-fonts/poor-story";
 import { BottomSheetProvider } from "@swmansion/react-native-bottom-sheet";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -34,6 +38,8 @@ export default function App() {
   const theme = useSmaraTheme();
   const [fontsLoaded, fontError] = useFonts({
     Recoleta: require("../assets/fonts/Recoleta-Regular.otf"),
+    Newsreader_400Regular,
+    Newsreader_600SemiBold,
     Grandstander_400Regular,
     Grandstander_500Medium,
     PoorStory_400Regular,
@@ -60,8 +66,8 @@ export default function App() {
 
   return (
     <ErrorBoundary>
-      <GestureHandlerRootView style={{ flex: 1 }}>
-        <SafeAreaProvider>
+      <GestureHandlerRootView style={{ flex: 1, backgroundColor: theme.bg }}>
+        <SafeAreaProvider style={{ flex: 1, backgroundColor: theme.bg }}>
           <BottomSheetProvider>
             <QueryClientProvider client={queryClient}>
               <StatusBar style="dark" />

@@ -21,7 +21,9 @@ statsRoutes.get("/", async (c) => {
         localDate: dailyParagraphs.localDate,
         title: dailyParagraphs.title,
         genre: dailyParagraphs.genre,
+        imageKey: dailyParagraphs.imageKey,
         readCompletedAt: dailyParagraphs.readCompletedAt,
+        createdAt: dailyParagraphs.createdAt,
       })
       .from(dailyParagraphs)
       .where(eq(dailyParagraphs.userId, user.id))
@@ -53,7 +55,14 @@ statsRoutes.get("/", async (c) => {
     streakCount: effectiveStreak,
     lastActiveDate: prefs.lastActiveDate,
     mastery,
-    recentParagraphs,
+    recentParagraphs: recentParagraphs.map((p) => ({
+      id: p.id,
+      localDate: p.localDate,
+      title: p.title,
+      genre: p.genre,
+      imageUrl: p.imageKey ? `/api/today/${p.id}/image?v=${p.createdAt}` : null,
+      readCompletedAt: p.readCompletedAt,
+    })),
     recentExercises,
   });
 });

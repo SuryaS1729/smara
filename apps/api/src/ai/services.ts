@@ -2,10 +2,12 @@ import {
   AI_SLOP_BLOCKLIST,
   ExerciseGradeOutputSchema,
   ParagraphGenerationOutputSchema,
+  QuickChallengeOutputSchema,
   WordEnrichmentOutputSchema,
   type ExerciseGradeOutput,
   type MicroGenre,
   type ParagraphGenerationOutput,
+  type QuickChallengeOutput,
   type WordEnrichmentOutput,
   type WordRecord,
   type WordWithMemory,
@@ -243,6 +245,148 @@ Return ONLY valid JSON matching:
   }
 
   throw new Error("Failed to generate valid daily paragraph");
+}
+
+export interface GeneratedQuickChallenge {
+  prompt: string;
+  choices: string[];
+  correctIndex: number;
+  explanation: string;
+}
+
+function shuffleWithCorrectIndex(
+  correctOption: string,
+  distractors: string[],
+): { choices: string[]; correctIndex: number } {
+  const uniqueDistractors = distractors
+    .map((d) => d.trim())
+    .filter((d) => d.length > 0 && d.toLowerCase() !== correctOption.trim().toLowerCase());
+  const tagged = [
+    { text: correctOption.trim(), isCorrect: true },
+    ...uniqueDistractors.map((text) => ({ text, isCorrect: false })),
+  ];
+  for (let i = tagged.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = tagged[i]!;
+    tagged[i] = tagged[j]!;
+    tagged[j] = tmp;
+  }
+  const correctIndex = tagged.findIndex((item) => item.isCorrect);
+  return {
+    choices: tagged.map((item) => item.text),
+    correctIndex: correctIndex === -1 ? 0 : correctIndex,
+  };
+}
+
+export async function generateQuickChallengeWithLlm(
+  provider: LlmProvider,
+  word: WordRecord,
+  exerciseType: "cloze" | "spot_misuse",
+  vaultDistractors: string[] = [],
+): Promise<GeneratedQuickChallenge> {
+  if (provider.kind === "mock") {
+    if (exerciseType === "cloze") {
+      const distractors = vaultDistractors
+        .filter((d) => d.toLowerCase() !== word.normalizedLemma)
+        .slice(0, 3);
+      while (distractors.length < 3) {
+        distractors.push(["ordinary", "verbose", "abrupt"][distractors.length]!);
+      }
+      const { choices, correctIndex } = shuffleWithCorrectIndex(word.lemma, distractors);
+      return {
+        prompt: `In the quiet meeting room, her _____ remark settled the whole argument in one breath.`,
+        choices,
+        correctIndex,
+        explanation: `"${word.lemma}" means: ${word.definition}`,
+      };
+    }
+
+    const correctSentence =
+      word.exampleSentence ??
+      `She used "${word.lemma}" with calm precision during the afternoon discussion.`;
+    const { choices, correctIndex } = shuffleWithCorrectIndex(correctSentence, [
+      `He tried to ${word.lemma} the heavy wooden table across the hallway by himself.`,
+      `The weather forecast predicted three inches of ${word.lemma} before sunrise.`,
+    ]);
+    return {
+      prompt: `which sentence uses "${word.lemma}" naturally?`,
+      choices,
+      correctIndex,
+      explanation: `Only this sentence matches the true meaning of "${word.lemma}" (${word.definition}).`,
+    };
+  }
+
+  const isCloze = exerciseType === "cloze";
+  const system = isCloze
+    ? `You create quick, natural 1-tap fill-in-the-blank vocabulary prompts for an adult reading app.
+Rules:
+- Write 1 vivid, modern English sentence (12-26 words) containing a single "_____" blank where the target word/phrase clearly fits from context.
+- NEVER include the target word itself anywhere in "prompt".
+- Put the exact word/phrase that fills the blank (inflected naturally if needed) in "correctOption".
+- Provide exactly 3 wrong-word options in "distractors" (same part of speech, clearly different meaning — NEVER use a close synonym that could also plausibly fit the blank).
+- Keep "explanation" to 1 crisp, friendly sentence (max 28 words).
+
+Return ONLY valid JSON:
+{
+  "prompt": "sentence with _____ blank",
+  "correctOption": "word or phrase that fits the blank",
+  "distractors": ["wrong1", "wrong2", "wrong3"],
+  "explanation": "short explanation of why the answer fits"
+}`
+    : `You create quick, sharp 1-tap usage challenges for an adult English vocabulary app.
+Rules:
+- Set "prompt" to: which sentence uses "<lemma>" naturally?
+- Write 1 genuinely natural, idiomatic modern sentence in "correctOption" that clearly demonstrates the true meaning of the target word/phrase.
+- Write exactly 2 UNAMBIGUOUSLY WRONG sentences in "distractors" that misuse the word (e.g., mistaking it for a look-alike word, using the wrong meaning, or wrong part of speech).
+- CRITICAL: NEVER create a distractor that is accidentally correct via negation (e.g. "would not <word>", "refused to <word>"). Both distractors must clearly misuse the word.
+- Every sentence (correct and distractors) MUST actually contain the target word/phrase (or a natural inflection).
+- Keep "explanation" to 1 crisp, warm sentence (max 28 words) explaining why the right sentence works.
+
+Return ONLY valid JSON:
+{
+  "prompt": "which sentence uses \\"<lemma>\\" naturally?",
+  "correctOption": "the 1 natural, accurate sentence",
+  "distractors": ["wrong sentence 1", "wrong sentence 2"],
+  "explanation": "short explanation"
+}`;
+
+  const user = JSON.stringify({
+    targetWord: {
+      lemma: word.lemma,
+      partOfSpeech: word.partOfSpeech,
+      definition: word.definition,
+      nuanceNote: word.nuanceNote,
+      register: word.register,
+    },
+    ...(isCloze && vaultDistractors.length > 0
+      ? {
+          optionalDistractorInspiration: vaultDistractors.slice(0, 6),
+        }
+      : {}),
+  });
+
+  const res = await provider.complete({
+    system,
+    user,
+    temperature: 0.7,
+    maxTokens: 380,
+    jsonMode: true,
+    thinkingLevel: "low",
+    timeoutMs: 10_000,
+  });
+
+  const parsed: QuickChallengeOutput = QuickChallengeOutputSchema.parse(JSON.parse(res.text));
+  const { choices, correctIndex } = shuffleWithCorrectIndex(
+    parsed.correctOption,
+    parsed.distractors.slice(0, isCloze ? 3 : 2),
+  );
+
+  return {
+    prompt: parsed.prompt,
+    choices,
+    correctIndex,
+    explanation: parsed.explanation,
+  };
 }
 
 export async function gradeExerciseWithLlm(

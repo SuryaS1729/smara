@@ -4,8 +4,10 @@ import {
   computeMasteryMetrics,
   computeRetrievability,
   createInitialWordMemory,
+  deriveWordStatus,
   getFsrsScheduler,
   pickNextGenre,
+  pickWeightedPracticeWord,
   rankExerciseQueue,
   selectDailyWords,
   type WordWithMemory,
@@ -42,7 +44,7 @@ function makeWord(
 }
 
 describe("Dual-Signal FSRS Memory Engine", () => {
-  it("caps passive-only stability growth until active production is verified", async () => {
+  it("allows repeated clean passive reads to grow stability organically into mastery", async () => {
     const sched = await getFsrsScheduler({ enableFuzz: false });
     let t = Date.parse("2026-12-01T08:00:00Z");
     let mem = createInitialWordMemory("w1", "u1", t);
@@ -54,9 +56,10 @@ describe("Dual-Signal FSRS Memory Engine", () => {
     }
 
     expect(mem.productionVerified).toBe(false);
-    expect(mem.scheduledDays).toBeLessThanOrEqual(14);
-    expect(mem.stability).toBeLessThanOrEqual(14);
     expect(mem.passiveStreak).toBe(6);
+    expect(mem.stability).toBeGreaterThan(21);
+    const r = await computeRetrievability(mem, mem.lastReviewAt! + DAY, sched);
+    expect(deriveWordStatus(mem, r, "review")).toBe("mastered");
   });
 
   it("rewards active sentence writing and clears error debt", async () => {
@@ -191,6 +194,19 @@ describe("2-Stage Daily Word Selection & Exercise Queue", () => {
 
     const queue = rankExerciseQueue([w2, w1], new Set(["w1"]), now, 2);
     expect(queue[0]?.id).toBe("w1");
+  });
+
+  it("picks weighted-random practice words while respecting exclusions", () => {
+    const now = Date.parse("2026-12-20T08:00:00Z");
+    const w1 = makeWord("w1", "ephemeral", { retrievability: 0.9 });
+    const w2 = makeWord("w2", "laconic", { retrievability: 0.4 });
+
+    const picked = pickWeightedPracticeWord([w1, w2], {
+      excludeWordIds: new Set(["w1"]),
+      nowMs: now,
+      rng: () => 0.1,
+    });
+    expect(picked?.id).toBe("w2");
   });
 
   it("rotates micro-genres without repeating recent ones", () => {

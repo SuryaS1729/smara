@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Smara</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <header class="header">
+        <span class="brand">smara</span>
+        <div class="header-actions">
+          <button id="settings-toggle" type="button" class="icon-btn" title="Server settings" aria-label="Settings">
+            ⚙
+          </button>
+          <button id="open-app-btn" type="button" class="pill-btn">open app ↗</button>
+        </div>
+      </header>
+
+      <section id="settings-panel" class="card hidden">
+        <div class="section-label">connection settings</div>
+        <label class="field">
+          <span>API URL</span>
+          <input id="api-url-input" type="url" placeholder="http://localhost:8787" />
+        </label>
+        <label class="field">
+          <span>Web App URL</span>
+          <input id="web-url-input" type="url" placeholder="http://localhost:5173" />
+        </label>
+        <div class="row">
+          <button id="reset-settings-btn" type="button" class="btn-secondary">reset</button>
+          <button id="save-settings-btn" type="button" class="btn-primary">save</button>
+        </div>
+      </section>
+
+      <section id="loading-view" class="center-msg">checking session...</section>
+
+      <section id="signed-out-view" class="card hidden">
+        <h2 class="serif-title">sign in to smara</h2>
+        <p class="muted-copy">
+          Sign in on the Smara web app first. Once signed in, highlight any word or phrase on any page,
+          right-click, and choose <strong>Save to Smara</strong>.
+        </p>
+        <button id="sign-in-btn" type="button" class="btn-primary full">open smara to sign in</button>
+      </section>
+
+      <section id="signed-in-view" class="stack hidden">
+        <div class="card">
+          <div class="user-row">
+            <span id="user-label" class="user-label"></span>
+            <span class="tip-pill">right-click → Save to Smara</span>
+          </div>
+
+          <form id="quick-add-form" class="stack-sm">
+            <input
+              id="word-input"
+              type="text"
+              maxlength="80"
+              placeholder="save a word or phrase..."
+              autocomplete="off"
+              required
+            />
+            <input
+              id="context-input"
+              type="text"
+              maxlength="280"
+              placeholder="where did you see it? (optional)"
+              autocomplete="off"
+            />
+            <div id="form-status" class="status-msg hidden"></div>
+            <button id="quick-add-submit" type="submit" class="btn-primary full">save to vault</button>
+          </form>
+        </div>
+
+        <div id="recent-section" class="card hidden">
+          <div class="recent-header">
+            <span class="section-label">recently saved</span>
+            <button id="open-vault-btn" type="button" class="link-btn">view vault</button>
+          </div>
+          <ul id="recent-list" class="recent-list"></ul>
+        </div>
+      </section>
+    </div>
+    <script src="popup.js"></script>
+  </body>
+</html>

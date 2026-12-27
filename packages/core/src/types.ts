@@ -121,6 +121,8 @@ export interface ReviewLogRecord {
   reviewedAt: number;
 }
 
+export type AiProviderChoice = "gemini" | "sarvam";
+
 export interface UserPreferencesRecord {
   userId: string;
   timezone: string;
@@ -128,6 +130,7 @@ export interface UserPreferencesRecord {
   wordsPerParagraph: number;
   dailyNewWordCap: number;
   preferredGenres: string[];
+  aiProvider: AiProviderChoice;
   expoPushToken: string | null;
   streakCount: number;
   lastActiveDate: string | null;

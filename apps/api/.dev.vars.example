@@ -9,11 +9,15 @@ BETTER_AUTH_URL="http://localhost:8787"
 GOOGLE_CLIENT_ID="your-google-client-id.apps.googleusercontent.com"
 GOOGLE_CLIENT_SECRET="your-google-client-secret"
 
-# Pluggable LLM Provider: "anthropic" | "openai-compatible" | "gemini" | "mock"
-# Switch models anytime without code changes!
-LLM_PROVIDER="anthropic"
-LLM_MODEL="claude-haiku-5-5"
-LLM_API_KEY="sk-ant-..."
+# Pluggable LLM Provider: "sarvam" | "gemini" | "anthropic" | "openai-compatible" | "mock"
+# Sarvam AI is the default; users can switch between Sarvam and Gemini in Settings.
+LLM_PROVIDER="sarvam"
+SARVAM_API_KEY=""
+SARVAM_MODEL="sarvam-105b-conversations"
+
+# Optional Gemini fallback / Settings toggle
+LLM_MODEL="models/gemini-3.8-flash"
+LLM_API_KEY="your-gemini-api-key"
 
 # Optional: route through Cloudflare AI Gateway or OpenRouter / Z.ai / OpenAI
 # LLM_BASE_URL="https://gateway.ai.cloudflare.com/v1/<account>/<gateway>/anthropic"

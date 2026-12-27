@@ -1,11 +1,12 @@
 import { useNavigation } from "@react-navigation/native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
-import { Flame, LogOut } from "lucide-react-native";
+import { ArrowUpRight, ChevronRight, Flame, LogOut } from "lucide-react-native";
 import React from "react";
 import {
   ActivityIndicator,
   Alert,
+  Image,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -14,13 +15,23 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import type { AiProviderChoice } from "@smara/core";
 import { ScreenHeader } from "../components/ScreenHeader";
-import { smaraApi } from "../lib/api";
+import { type AiProviderOption, smaraApi } from "../lib/api";
 import { authClient } from "../lib/auth-client";
 import { useAppearanceStore } from "../store/useAppearanceStore";
 import { CARD_SHADOW, useSmaraTheme } from "../theme";
 
 const DELIVERY_HOURS = [7, 8, 9, 18, 21] as const;
+
+const FALLBACK_AI_PROVIDERS: AiProviderOption[] = [
+  { id: "sarvam", label: "Sarvam", model: "sarvam-105b-conversations", configured: true },
+  { id: "gemini", label: "Gemini", model: "models/gemini-3.8-flash", configured: true },
+];
+
+function formatModelLabel(model: string): string {
+  return model.replace(/^models\//, "");
+}
 
 function formatHour(hour: number): string {
   if (hour === 0) return "12a";
@@ -49,16 +60,48 @@ export function ProgressScreen() {
 
   const updatePrefsMutation = useMutation({
     mutationFn: smaraApi.updatePreferences,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["preferences"] });
+    onMutate: async (patch) => {
+      await queryClient.cancelQueries({ queryKey: ["preferences"] });
+      const previous = queryClient.getQueryData<Awaited<ReturnType<typeof smaraApi.getPreferences>>>([
+        "preferences",
+      ]);
+      if (previous) {
+        queryClient.setQueryData(["preferences"], {
+          ...previous,
+          preferences: {
+            ...previous.preferences,
+            ...patch,
+          },
+        });
+      }
+      return { previous };
     },
-    onError: (err) => {
+    onError: (err, _patch, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(["preferences"], context.previous);
+      }
       Alert.alert(
         "Could not save settings",
         err instanceof Error ? err.message : "Please try again.",
       );
     },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ["preferences"] });
+    },
   });
+
+  const handleSelectAiProvider = (providerId: AiProviderChoice, configured: boolean) => {
+    if (!configured) {
+      Alert.alert(
+        "Provider not configured",
+        `${providerId === "sarvam" ? "SARVAM_API_KEY" : "LLM_API_KEY"} is not set on the API server yet.`,
+      );
+      return;
+    }
+    if (prefsQuery.data?.preferences.aiProvider === providerId) return;
+    Haptics.selectionAsync().catch(() => {});
+    updatePrefsMutation.mutate({ aiProvider: providerId });
+  };
 
   const handleToggleGenre = (genreId: string) => {
     const current = prefsQuery.data?.preferences.preferredGenres ?? [];
@@ -77,6 +120,7 @@ export function ProgressScreen() {
   const recentParagraphs = statsQuery.data?.recentParagraphs ?? [];
   const prefs = prefsQuery.data?.preferences;
   const availableGenres = prefsQuery.data?.availableGenres ?? [];
+  const availableProviders = prefsQuery.data?.availableProviders ?? FALLBACK_AI_PROVIDERS;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }}>
@@ -141,6 +185,106 @@ export function ProgressScreen() {
         >
           progress
         </Text>
+
+        {/* Smara Pro Editorial Upgrade Card */}
+        <Pressable
+          onPress={() => {
+            Haptics.selectionAsync().catch(() => {});
+            navigation.navigate("Paywall");
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="Upgrade to Smara Pro"
+          style={({ pressed }) => [
+            {
+              backgroundColor: theme.surface,
+              borderRadius: 20,
+              borderWidth: 1,
+              borderColor: "rgba(0, 0, 0, 0.05)",
+              padding: 15,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 14,
+              opacity: pressed ? 0.9 : 1,
+              transform: [{ scale: pressed ? 0.985 : 1 }],
+            },
+            CARD_SHADOW,
+          ]}
+        >
+          <Image
+            source={require("../../assets/paywall-artwork.jpg")}
+            resizeMode="contain"
+            style={{
+              width: 54,
+              height: 60,
+              ...(blackAndWhite ? { filter: [{ grayscale: 1 }] } : {}),
+            }}
+          />
+          <View style={{ flex: 1, gap: 3 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+              <Text
+                style={{
+                  fontFamily: theme.brandFont,
+                  fontSize: 16,
+                  color: theme.text,
+                  letterSpacing: -0.2,
+                }}
+              >
+                smara
+              </Text>
+              <View
+                style={{
+                  backgroundColor: theme.dockBg,
+                  paddingHorizontal: 6,
+                  paddingVertical: 2,
+                  borderRadius: 5,
+                }}
+              >
+                <Text
+                  style={{
+                    fontFamily: theme.sansSemiBold,
+                    fontSize: 9,
+                    letterSpacing: 0.8,
+                    color: "#FFFFFF",
+                    textTransform: "uppercase",
+                  }}
+                >
+                  pro
+                </Text>
+              </View>
+            </View>
+            <Text
+              style={{
+                fontFamily: theme.serifFont,
+                fontSize: 17,
+                lineHeight: 22,
+                color: theme.text,
+              }}
+            >
+              daily stories &amp; AI coach
+            </Text>
+            <Text
+              style={{
+                fontFamily: theme.sansRegular,
+                fontSize: 12,
+                color: theme.textSubtle,
+              }}
+            >
+              7 days free · from ₹25/mo
+            </Text>
+          </View>
+          <View
+            style={{
+              width: 32,
+              height: 32,
+              borderRadius: 16,
+              backgroundColor: theme.surfaceMuted,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <ArrowUpRight size={15} strokeWidth={1.9} color={theme.text} />
+          </View>
+        </Pressable>
 
         {statsQuery.isLoading ? (
           <ActivityIndicator size="small" color={theme.textMuted} style={{ marginTop: 40 }} />
@@ -357,6 +501,87 @@ export function ProgressScreen() {
             />
           </View>
         </View>
+
+        {prefs ? (
+          <View
+            style={[
+              {
+                backgroundColor: theme.surface,
+                borderRadius: 20,
+                borderWidth: 1,
+                borderColor: "rgba(0, 0, 0, 0.04)",
+                padding: 20,
+                gap: 14,
+              },
+              CARD_SHADOW,
+            ]}
+          >
+            <View style={{ gap: 2 }}>
+              <Text
+                style={{
+                  fontFamily: theme.sansMedium,
+                  fontSize: 12,
+                  color: theme.textSubtle,
+                }}
+              >
+                ai model
+              </Text>
+              <Text
+                style={{
+                  fontFamily: theme.sansRegular,
+                  fontSize: 12,
+                  color: theme.textSubtle,
+                }}
+              >
+                used for daily stories, word notes &amp; writing coach
+              </Text>
+            </View>
+
+            <View style={{ flexDirection: "row", gap: 10 }}>
+              {availableProviders.map((provider) => {
+                const active = (prefs.aiProvider ?? "sarvam") === provider.id;
+                return (
+                  <Pressable
+                    key={provider.id}
+                    onPress={() => handleSelectAiProvider(provider.id, provider.configured)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active, disabled: !provider.configured }}
+                    accessibilityLabel={`Use ${provider.label} (${formatModelLabel(provider.model)})`}
+                    style={({ pressed }) => ({
+                      flex: 1,
+                      paddingHorizontal: 14,
+                      paddingVertical: 12,
+                      borderRadius: 14,
+                      backgroundColor: active ? theme.dockBg : theme.surfaceMuted,
+                      gap: 3,
+                      opacity: !provider.configured ? 0.45 : pressed ? 0.82 : 1,
+                    })}
+                  >
+                    <Text
+                      style={{
+                        fontFamily: theme.sansSemiBold,
+                        fontSize: 14,
+                        color: active ? "#FFFFFF" : theme.text,
+                      }}
+                    >
+                      {provider.label.toLowerCase()}
+                    </Text>
+                    <Text
+                      numberOfLines={1}
+                      style={{
+                        fontFamily: theme.sansRegular,
+                        fontSize: 11,
+                        color: active ? "rgba(255, 255, 255, 0.72)" : theme.textSubtle,
+                      }}
+                    >
+                      {provider.configured ? formatModelLabel(provider.model) : "key not set"}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        ) : null}
 
         {prefs ? (
           <View
@@ -601,15 +826,23 @@ export function ProgressScreen() {
             >
               recent readings
             </Text>
-            {recentParagraphs.slice(0, 5).map((p) => (
-              <View
+            {recentParagraphs.slice(0, 8).map((p) => (
+              <Pressable
                 key={p.id}
-                style={{
+                onPress={() => {
+                  Haptics.selectionAsync().catch(() => {});
+                  navigation.navigate("Reading", { paragraphId: p.id });
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={`Read ${p.title}`}
+                style={({ pressed }) => ({
                   flexDirection: "row",
                   justifyContent: "space-between",
                   alignItems: "center",
                   gap: 12,
-                }}
+                  paddingVertical: 4,
+                  opacity: pressed ? 0.65 : 1,
+                })}
               >
                 <View style={{ flex: 1 }}>
                   <Text
@@ -632,16 +865,19 @@ export function ProgressScreen() {
                     {p.localDate} · {p.genre.replace(/_/g, " ")}
                   </Text>
                 </View>
-                <Text
-                  style={{
-                    fontFamily: theme.sansMedium,
-                    fontSize: 11,
-                    color: p.readCompletedAt ? theme.success : theme.textSubtle,
-                  }}
-                >
-                  {p.readCompletedAt ? "read" : "unread"}
-                </Text>
-              </View>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                  <Text
+                    style={{
+                      fontFamily: theme.sansMedium,
+                      fontSize: 11,
+                      color: p.readCompletedAt ? theme.success : theme.textSubtle,
+                    }}
+                  >
+                    {p.readCompletedAt ? "read" : "unread"}
+                  </Text>
+                  <ChevronRight size={14} color={theme.textSubtle} />
+                </View>
+              </Pressable>
             ))}
           </View>
         ) : null}

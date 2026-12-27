@@ -212,3 +212,53 @@ export function rankExerciseQueue(
     })
     .slice(0, limit);
 }
+
+/**
+ * Picks a single word using weighted random sampling so optional practice
+ * feels organic and varied while quietly favoring words with lower confidence.
+ */
+export function pickWeightedPracticeWord(
+  words: WordWithMemory[],
+  options: {
+    todayPeekedWordIds?: Set<string>;
+    excludeWordIds?: Set<string>;
+    nowMs?: number;
+    rng?: () => number;
+  } = {},
+): WordWithMemory | null {
+  const nowMs = options.nowMs ?? Date.now();
+  const todayPeeked = options.todayPeekedWordIds ?? new Set<string>();
+  const excluded = options.excludeWordIds ?? new Set<string>();
+  const rng = options.rng ?? Math.random;
+
+  const active = words.filter((w) => w.status !== "archived");
+  if (active.length === 0) return null;
+
+  const pool = active.filter((w) => !excluded.has(w.id));
+  const candidates = pool.length > 0 ? pool : active;
+
+  const weights = candidates.map((w) => {
+    const peekBoost = todayPeeked.has(w.id) ? 2.4 : 0;
+    const debtBoost = Math.min(2.0, w.memory.errorDebt * 1.4);
+    const forgetBoost = (1 - w.retrievability) * 1.5;
+    const dueBoost = w.memory.dueAt <= nowMs ? 0.7 : 0;
+    // Cool down words practiced within the last 12h so practice stays varied
+    const recentPracticeFactor =
+      w.memory.lastActiveAt !== null && nowMs - w.memory.lastActiveAt < 12 * MS_PER_HOUR
+        ? 0.25
+        : 1;
+    // Keep a baseline floor (0.35) so familiar words occasionally resurface naturally
+    return Math.max(0.15, (0.35 + peekBoost + debtBoost + forgetBoost + dueBoost) * recentPracticeFactor);
+  });
+
+  const totalWeight = weights.reduce((sum, w) => sum + w, 0);
+  let target = rng() * totalWeight;
+  for (let i = 0; i < candidates.length; i++) {
+    target -= weights[i]!;
+    if (target <= 0) {
+      return candidates[i]!;
+    }
+  }
+
+  return candidates[candidates.length - 1] ?? null;
+}

@@ -1,0 +1,29 @@
+{
+  "name": "@smara/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5173",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 4173",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@smara/core": "workspace:*",
+    "@tanstack/react-query": "^5.108.9",
+    "better-auth": "^1.7.31",
+    "lucide-react": "^0.511.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-router-dom": "^7.6.2",
+    "zustand": "^5.1.1"
+  },
+  "devDependencies": {
+    "@types/react": "~19.3.0",
+    "@types/react-dom": "~19.3.0",
+    "@vitejs/plugin-react": "^4.5.2",
+    "typescript": "~6.0.3",
+    "vite": "^6.3.5"
+  }
+}

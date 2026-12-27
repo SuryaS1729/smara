@@ -1,5 +1,5 @@
 import type { DailyParagraphRecord } from "@smara/core";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { Hono } from "hono";
 import {
   CompleteParagraphInputSchema,
@@ -93,6 +93,63 @@ todayRoutes.get("/", async (c) => {
   return c.json(await buildTodayReadyResponse(db, user.id, result.paragraph, nowMs));
 });
 
+todayRoutes.get("/archive", async (c) => {
+  const db = c.get("db");
+  const user = c.get("user");
+
+  c.header("Cache-Control", "no-store");
+
+  const rows = await db
+    .select({
+      id: dailyParagraphs.id,
+      localDate: dailyParagraphs.localDate,
+      title: dailyParagraphs.title,
+      genre: dailyParagraphs.genre,
+      imageKey: dailyParagraphs.imageKey,
+      readCompletedAt: dailyParagraphs.readCompletedAt,
+      userLiked: dailyParagraphs.userLiked,
+      createdAt: dailyParagraphs.createdAt,
+    })
+    .from(dailyParagraphs)
+    .where(eq(dailyParagraphs.userId, user.id))
+    .orderBy(desc(dailyParagraphs.localDate), desc(dailyParagraphs.createdAt))
+    .limit(100);
+
+  return c.json({
+    issues: rows.map((row) => ({
+      id: row.id,
+      localDate: row.localDate,
+      title: row.title,
+      genre: row.genre,
+      imageUrl: row.imageKey ? `/api/today/${row.id}/image?v=${row.createdAt}` : null,
+      readCompletedAt: row.readCompletedAt,
+      userLiked: row.userLiked,
+      createdAt: row.createdAt,
+    })),
+  });
+});
+
+todayRoutes.get("/:id", async (c) => {
+  const db = c.get("db");
+  const user = c.get("user");
+  const paragraphId = c.req.param("id");
+  const nowMs = Date.now();
+
+  c.header("Cache-Control", "no-store");
+
+  const row = await db
+    .select()
+    .from(dailyParagraphs)
+    .where(and(eq(dailyParagraphs.id, paragraphId), eq(dailyParagraphs.userId, user.id)))
+    .get();
+
+  if (!row) {
+    return c.json({ error: "Paragraph not found" }, 404);
+  }
+
+  return c.json(await buildTodayReadyResponse(db, user.id, mapParagraphRow(row), nowMs));
+});
+
 todayRoutes.get("/:id/image", async (c) => {
   const db = c.get("db");
   const user = c.get("user");
@@ -156,7 +213,8 @@ todayRoutes.post("/:id/peek", async (c) => {
     )
     .get();
 
-  const nextPeekCount = (existing?.peekCount ?? 0) + 1;
+  const shouldIncrement = parsed.data.incrementPeek !== false;
+  const nextPeekCount = (existing?.peekCount ?? 0) + (shouldIncrement ? 1 : 0);
   const nextMarkedFuzzy =
     parsed.data.markedFuzzy !== undefined
       ? parsed.data.markedFuzzy

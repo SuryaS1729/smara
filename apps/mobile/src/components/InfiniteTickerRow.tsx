@@ -6,7 +6,7 @@ import Animated, {
   useFrameCallback,
   useSharedValue,
 } from "react-native-reanimated";
-import { WordPill } from "./WordPill";
+import { WordPill, type WordPillTone } from "./WordPill";
 
 const PILL_GAP = 12;
 const HORIZONTAL_GESTURE_THRESHOLD = 3;
@@ -18,6 +18,7 @@ export interface TickerItem {
   key: string;
   label: string;
   muted?: boolean;
+  tone?: WordPillTone;
 }
 
 function wrapOffset(value: number, travelDistance: number) {
@@ -186,6 +187,7 @@ export function InfiniteTickerRow({
           key={`${item.key}-${suffix}-${idx}`}
           label={item.label}
           muted={item.muted}
+          tone={item.tone}
           onPress={() => onPressItem(item)}
         />
       ))}
@@ -201,6 +203,7 @@ export function InfiniteTickerRow({
               key={item.key}
               label={item.label}
               muted={item.muted}
+              tone={item.tone}
               onPress={() => onPressItem(item)}
             />
           ))}

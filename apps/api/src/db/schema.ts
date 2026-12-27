@@ -79,6 +79,7 @@ export const userPreferences = sqliteTable("user_preferences", {
   wordsPerParagraph: integer("words_per_paragraph").notNull().default(5),
   dailyNewWordCap: integer("daily_new_word_cap").notNull().default(2),
   preferredGenres: text("preferred_genres").notNull().default("[]"),
+  aiProvider: text("ai_provider").notNull().default("sarvam"),
   expoPushToken: text("expo_push_token"),
   streakCount: integer("streak_count").notNull().default(0),
   lastActiveDate: text("last_active_date"),

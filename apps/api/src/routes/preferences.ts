@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { MICRO_GENRES, UpdatePreferencesInputSchema } from "@smara/core";
+import { DEFAULT_GEMINI_MODEL, DEFAULT_SARVAM_MODEL } from "../ai/provider.js";
 import { userPreferences } from "../db/schema.js";
 import type { AppContext } from "../env.js";
 import { ensureUserPreferences } from "../lib/helpers.js";
@@ -14,6 +15,22 @@ preferencesRoutes.get("/", async (c) => {
   return c.json({
     preferences,
     availableGenres: MICRO_GENRES.map((g) => ({ id: g.id, label: g.label })),
+    availableProviders: [
+      {
+        id: "sarvam" as const,
+        label: "Sarvam",
+        model: c.env.SARVAM_MODEL ?? DEFAULT_SARVAM_MODEL,
+        configured: Boolean(c.env.SARVAM_API_KEY?.trim()),
+      },
+      {
+        id: "gemini" as const,
+        label: "Gemini",
+        model:
+          (c.env.LLM_MODEL?.includes("gemini") ? c.env.LLM_MODEL : undefined) ??
+          DEFAULT_GEMINI_MODEL,
+        configured: Boolean(c.env.LLM_API_KEY?.trim()),
+      },
+    ],
   });
 });
 
@@ -43,6 +60,7 @@ preferencesRoutes.patch("/", async (c) => {
       ...(parsed.data.preferredGenres !== undefined
         ? { preferredGenres: JSON.stringify(parsed.data.preferredGenres) }
         : {}),
+      ...(parsed.data.aiProvider !== undefined ? { aiProvider: parsed.data.aiProvider } : {}),
       ...(parsed.data.expoPushToken !== undefined
         ? { expoPushToken: parsed.data.expoPushToken }
         : {}),

@@ -2,7 +2,7 @@ import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import * as Haptics from "expo-haptics";
 import { Plus } from "lucide-react-native";
 import React, { useEffect, useRef } from "react";
-import { Animated, Pressable, View } from "react-native";
+import { Animated, Platform, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import { PILL_SHADOW, useSmaraTheme } from "../theme";
@@ -135,6 +135,26 @@ function routeToSlotIndex(routeName: string | undefined): 0 | 1 | 2 {
   return 1;
 }
 
+function triggerTabSwitchHaptic() {
+  if (Platform.OS === "android") {
+    Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Context_Click).catch(() =>
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}),
+    );
+    return;
+  }
+  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+}
+
+function triggerAddHaptic() {
+  if (Platform.OS === "android") {
+    Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Virtual_Key).catch(() =>
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}),
+    );
+    return;
+  }
+  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+}
+
 export function FloatingDock({ state, navigation, onPressAdd }: FloatingDockProps) {
   const theme = useSmaraTheme();
   const insets = useSafeAreaInsets();
@@ -144,8 +164,14 @@ export function FloatingDock({ state, navigation, onPressAdd }: FloatingDockProp
 
   const slideAnim = useRef(new Animated.Value(activeSlot * SLOT_STEP)).current;
   const centerMorphAnim = useRef(new Animated.Value(isHome ? 1 : 0)).current;
+  const lastHapticSlotRef = useRef<0 | 1 | 2>(activeSlot);
 
   useEffect(() => {
+    if (lastHapticSlotRef.current !== activeSlot) {
+      lastHapticSlotRef.current = activeSlot;
+      triggerTabSwitchHaptic();
+    }
+
     const animation = Animated.parallel([
       Animated.spring(slideAnim, {
         toValue: activeSlot * SLOT_STEP,
@@ -179,29 +205,36 @@ export function FloatingDock({ state, navigation, onPressAdd }: FloatingDockProp
       canPreventDefault: true,
     });
     if (!event.defaultPrevented) {
-      navigation.navigate(name);
+      if (name === "Practice") {
+        navigation.navigate(name, { focusWordId: undefined });
+      } else {
+        navigation.navigate(name);
+      }
     }
   };
 
   const handlePressReading = () => {
     if (isReading) return;
-    Haptics.selectionAsync().catch(() => {});
+    lastHapticSlotRef.current = 0;
+    triggerTabSwitchHaptic();
     goTo("Today");
   };
 
   const handlePressCenter = () => {
     if (isHome) {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+      triggerAddHaptic();
       onPressAdd();
     } else {
-      Haptics.selectionAsync().catch(() => {});
+      lastHapticSlotRef.current = 1;
+      triggerTabSwitchHaptic();
       goTo("Home");
     }
   };
 
   const handlePressPractice = () => {
     if (isPractice) return;
-    Haptics.selectionAsync().catch(() => {});
+    lastHapticSlotRef.current = 2;
+    triggerTabSwitchHaptic();
     goTo("Practice");
   };
 
