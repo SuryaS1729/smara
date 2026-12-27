@@ -14,6 +14,7 @@ import { useSyncTimezone } from "../hooks/useWords";
 import { authClient } from "../lib/auth-client";
 import { EarlierIssuesScreen } from "../screens/EarlierIssuesScreen";
 import { HomeScreen } from "../screens/HomeScreen";
+import { MemoryMapScreen } from "../screens/MemoryMapScreen";
 import { PaywallScreen } from "../screens/PaywallScreen";
 import { PracticeScreen } from "../screens/PracticeScreen";
 import { ProgressScreen } from "../screens/ProgressScreen";
@@ -57,6 +58,7 @@ const LINKING: LinkingOptions<RootStackParamList> = {
       EarlierIssues: "issues",
       Vault: "vault",
       Progress: "progress",
+      MemoryMap: "memory-map",
       Paywall: "pro",
     },
   },
@@ -174,6 +176,11 @@ export function AppNavigator() {
               <Stack.Screen
                 name="Progress"
                 component={ProgressScreen}
+                options={{ gestureEnabled: true, animationMatchesGesture: true }}
+              />
+              <Stack.Screen
+                name="MemoryMap"
+                component={MemoryMapScreen}
                 options={{ gestureEnabled: true, animationMatchesGesture: true }}
               />
               <Stack.Screen

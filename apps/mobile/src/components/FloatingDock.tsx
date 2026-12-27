@@ -175,16 +175,17 @@ export function FloatingDock({ state, navigation, onPressAdd }: FloatingDockProp
     const animation = Animated.parallel([
       Animated.spring(slideAnim, {
         toValue: activeSlot * SLOT_STEP,
-        damping: 32,
-        stiffness: 520,
-        mass: 0.55,
+        damping: 42,
+        stiffness: 1200,
+        mass: 0.32,
+        overshootClamping: true,
         useNativeDriver: true,
       }),
       Animated.spring(centerMorphAnim, {
         toValue: isHome ? 1 : 0,
-        damping: 34,
-        stiffness: 600,
-        mass: 0.45,
+        damping: 44,
+        stiffness: 1300,
+        mass: 0.3,
         overshootClamping: true,
         useNativeDriver: true,
       }),

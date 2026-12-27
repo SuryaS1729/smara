@@ -4,7 +4,11 @@ export type WordRegister = "casual" | "neutral" | "formal" | "literary";
 
 export type FsrsStateCode = 0 | 1 | 2 | 3; // 0:New, 1:Learning, 2:Review, 3:Relearning
 
-export type SignalSource = "passive_read" | "peek_lapse" | "exercise";
+export type SignalSource =
+  | "passive_read"
+  | "peek_lapse"
+  | "recognition_exercise"
+  | "exercise";
 
 export type ExerciseType = "write_sentence" | "spot_misuse" | "cloze";
 

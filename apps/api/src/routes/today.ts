@@ -1,4 +1,4 @@
-import type { DailyParagraphRecord } from "@smara/core";
+import type { DailyParagraphRecord, WordStatus } from "@smara/core";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { Hono } from "hono";
 import {
@@ -289,19 +289,35 @@ todayRoutes.post("/:id/complete", async (c) => {
 
   const scheduler = await getFsrsScheduler();
   const wordIds = paragraph.wordMappings.map((m) => m.wordId);
-  const memRows =
+  const [memRows, wordStatusRows] =
     wordIds.length > 0
-      ? await db
-          .select()
-          .from(wordMemory)
-          .where(and(eq(wordMemory.userId, user.id), inArray(wordMemory.wordId, wordIds)))
-      : [];
+      ? await Promise.all([
+          db
+            .select()
+            .from(wordMemory)
+            .where(and(eq(wordMemory.userId, user.id), inArray(wordMemory.wordId, wordIds))),
+          db
+            .select({ id: words.id, status: words.status })
+            .from(words)
+            .where(and(eq(words.userId, user.id), inArray(words.id, wordIds))),
+        ])
+      : [[], []];
   const memByWordId = new Map(memRows.map((row) => [row.wordId, mapMemoryRow(row)]));
+  const statusByWordId = new Map(wordStatusRows.map((row) => [row.id, row.status as WordStatus]));
+  const lowerBody = paragraph.body.toLowerCase();
 
   const wordUpdateStatements = [];
+  const processedWordIds = new Set<string>();
   for (const mapping of paragraph.wordMappings) {
+    if (processedWordIds.has(mapping.wordId)) continue;
     const currentMem = memByWordId.get(mapping.wordId);
     if (!currentMem) continue;
+
+    // Skip phantom mappings whose surfaceForm never actually appeared in the paragraph body
+    if (!mapping.surfaceForm || !lowerBody.includes(mapping.surfaceForm.toLowerCase())) {
+      continue;
+    }
+    processedWordIds.add(mapping.wordId);
 
     const evt = eventsByWord.get(mapping.wordId);
     const wasPeeked = evt !== undefined && (evt.peekCount > 0 || evt.markedFuzzy === 1);
@@ -320,7 +336,8 @@ todayRoutes.post("/:id/complete", async (c) => {
     );
 
     const nextRetrievability = await computeRetrievability(nextMemory, nowMs, scheduler);
-    const nextStatus = deriveWordStatus(nextMemory, nextRetrievability, "review");
+    const currentStatus = statusByWordId.get(mapping.wordId) ?? "review";
+    const nextStatus = deriveWordStatus(nextMemory, nextRetrievability, currentStatus);
 
     wordUpdateStatements.push(
       db

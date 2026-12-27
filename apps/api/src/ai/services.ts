@@ -129,6 +129,40 @@ Return ONLY valid JSON matching this exact shape:
   return WordEnrichmentOutputSchema.parse(JSON.parse(res.text));
 }
 
+function reconcileParagraphMatches(
+  output: ParagraphGenerationOutput,
+  targetWords: WordWithMemory[],
+): ParagraphGenerationOutput {
+  const lowerBody = output.body.toLowerCase();
+  const verifiedMatches: ParagraphGenerationOutput["matches"] = [];
+
+  for (const target of targetWords) {
+    const claimed = output.matches.find((m) => m.wordId === target.id);
+    if (claimed && claimed.surfaceForm && lowerBody.includes(claimed.surfaceForm.toLowerCase())) {
+      verifiedMatches.push(claimed);
+      continue;
+    }
+
+    // Attempt recovery if the LLM used the word/inflection in the body but botched `matches`
+    const escaped = target.normalizedLemma.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const recovered = output.body.match(new RegExp(`\\b${escaped}[a-z]*\\b`, "i"));
+    if (recovered?.[0]) {
+      verifiedMatches.push({
+        wordId: target.id,
+        lemma: target.lemma,
+        surfaceForm: recovered[0],
+      });
+    }
+  }
+
+  return {
+    ...output,
+    matches: verifiedMatches.length > 0 ? verifiedMatches : output.matches.filter(
+      (m) => m.surfaceForm && lowerBody.includes(m.surfaceForm.toLowerCase()),
+    ),
+  };
+}
+
 function validateGeneratedParagraph(
   output: ParagraphGenerationOutput,
   targetWords: WordWithMemory[],
@@ -220,7 +254,7 @@ Return ONLY valid JSON matching:
   const baseUser = `Include ALL of these target words naturally:\n${JSON.stringify(wordSpec, null, 2)}`;
 
   let lastFeedback: string | null = null;
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt < 3; attempt++) {
     const userPrompt = lastFeedback
       ? `${baseUser}\n\nFix this issue from your previous draft: ${lastFeedback}`
       : baseUser;
@@ -228,7 +262,7 @@ Return ONLY valid JSON matching:
     const res = await provider.complete({
       system,
       user: userPrompt,
-      temperature: 0.95,
+      temperature: attempt === 0 ? 0.95 : 0.75,
       topP: 0.93,
       maxTokens: 650,
       jsonMode: true,
@@ -237,9 +271,10 @@ Return ONLY valid JSON matching:
     });
 
     const parsed = ParagraphGenerationOutputSchema.parse(JSON.parse(res.text));
-    const validationErr = validateGeneratedParagraph(parsed, targetWords);
-    if (!validationErr || attempt === 1) {
-      return { output: parsed, modelUsed: res.modelUsed };
+    const reconciled = reconcileParagraphMatches(parsed, targetWords);
+    const validationErr = validateGeneratedParagraph(reconciled, targetWords);
+    if (!validationErr || attempt === 2) {
+      return { output: reconciled, modelUsed: res.modelUsed };
     }
     lastFeedback = validationErr;
   }

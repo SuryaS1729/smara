@@ -7,9 +7,11 @@ import {
   computeRetrievability,
   deriveWordStatus,
   getFsrsScheduler,
+  pickPracticeExerciseType,
   pickWeightedPracticeWord,
   rankExerciseQueue,
   type ExerciseType,
+  type MemorySignal,
 } from "@smara/core";
 import { createLlmProvider } from "../ai/provider.js";
 import { generateQuickChallengeWithLlm, gradeExerciseWithLlm } from "../ai/services.js";
@@ -29,13 +31,6 @@ import {
   getLocalDateString,
   loadUserWordsWithMemory,
 } from "../lib/helpers.js";
-
-function pickRandomExerciseType(): ExerciseType {
-  const r = Math.random();
-  if (r < 0.42) return "cloze";
-  if (r < 0.82) return "spot_misuse";
-  return "write_sentence";
-}
 
 export const exercisesRoutes = new Hono<AppContext>();
 
@@ -99,7 +94,7 @@ exercisesRoutes.get("/prompt", async (c) => {
 
   const exerciseType: ExerciseType = parsedType?.success
     ? parsedType.data
-    : pickRandomExerciseType();
+    : pickPracticeExerciseType(chosenWord);
 
   if (exerciseType === "cloze" || exerciseType === "spot_misuse") {
     try {
@@ -239,7 +234,7 @@ exercisesRoutes.post("/submit", async (c) => {
 
   const graded = isQuickChoice
     ? {
-        score: (parsed.data.isCorrect ? (parsed.data.usedHint ? 3 : 4) : 1) as 1 | 2 | 3 | 4,
+        score: (parsed.data.isCorrect ? (parsed.data.usedHint ? 2 : 3) : 1) as 1 | 2 | 3 | 4,
         errorType: (parsed.data.isCorrect ? "none" : "wrong_meaning") as
           | "none"
           | "wrong_meaning",
@@ -257,16 +252,26 @@ exercisesRoutes.post("/submit", async (c) => {
         parsed.data.userResponse,
       );
 
+  const signal: MemorySignal = isQuickChoice
+    ? {
+        source: "recognition_exercise",
+        correct: Boolean(parsed.data.isCorrect),
+        usedHint: parsed.data.usedHint,
+        errorNote: parsed.data.isCorrect ? null : graded.feedback,
+      }
+    : {
+        source: "exercise",
+        score: graded.score,
+        usedHint: parsed.data.usedHint,
+        errorType: graded.errorType,
+        errorNote: graded.score <= 2 ? graded.feedback : null,
+      };
+
   const nowMs = Date.now();
   const scheduler = await getFsrsScheduler();
-  const { nextMemory, reviewLog } = await applyMemorySignal(
+  const { nextMemory, reviewLog, effectiveRating } = await applyMemorySignal(
     currentMem,
-    {
-      source: "exercise",
-      score: graded.score,
-      errorType: graded.errorType,
-      errorNote: graded.score <= 2 ? graded.feedback : null,
-    },
+    signal,
     nowMs,
     scheduler,
   );
@@ -284,7 +289,7 @@ exercisesRoutes.post("/submit", async (c) => {
       exerciseType: parsed.data.exerciseType,
       prompt: parsed.data.prompt,
       userResponse: parsed.data.userResponse,
-      score: graded.score,
+      score: effectiveRating,
       errorType: graded.errorType,
       aiFeedback: graded.feedback,
       naturalRewrite: graded.naturalRewrite,
@@ -324,7 +329,7 @@ exercisesRoutes.post("/submit", async (c) => {
       id: exerciseId,
       wordId: word.id,
       lemma: word.lemma,
-      score: graded.score,
+      score: effectiveRating,
       errorType: graded.errorType,
       aiFeedback: graded.feedback,
       naturalRewrite: graded.naturalRewrite,

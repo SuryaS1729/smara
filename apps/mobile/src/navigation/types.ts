@@ -15,6 +15,7 @@ export type RootStackParamList = {
   EarlierIssues: undefined;
   Vault: undefined;
   Progress: undefined;
+  MemoryMap: undefined;
   Paywall: undefined;
 };
 

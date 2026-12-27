@@ -291,8 +291,14 @@ export function ProgressScreen() {
         ) : mastery ? (
           <>
             <View style={{ flexDirection: "row", gap: 14 }}>
-              <View
-                style={[
+              <Pressable
+                onPress={() => {
+                  Haptics.selectionAsync().catch(() => {});
+                  navigation.navigate("MemoryMap");
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="Open word confidence memory map"
+                style={({ pressed }) => [
                   {
                     flex: 1,
                     backgroundColor: theme.surface,
@@ -301,19 +307,30 @@ export function ProgressScreen() {
                     borderColor: "rgba(0, 0, 0, 0.04)",
                     padding: 20,
                     gap: 6,
+                    opacity: pressed ? 0.85 : 1,
+                    transform: [{ scale: pressed ? 0.985 : 1 }],
                   },
                   CARD_SHADOW,
                 ]}
               >
-                <Text
+                <View
                   style={{
-                    fontFamily: theme.sansMedium,
-                    fontSize: 12,
-                    color: theme.textSubtle,
+                    flexDirection: "row",
+                    justifyContent: "space-between",
+                    alignItems: "center",
                   }}
                 >
-                  vocab strength
-                </Text>
+                  <Text
+                    style={{
+                      fontFamily: theme.sansMedium,
+                      fontSize: 12,
+                      color: theme.textSubtle,
+                    }}
+                  >
+                    vocab strength
+                  </Text>
+                  <ArrowUpRight size={13} color={theme.textSubtle} />
+                </View>
                 <Text
                   style={{
                     fontFamily: theme.serifFont,
@@ -330,9 +347,9 @@ export function ProgressScreen() {
                     color: theme.textMuted,
                   }}
                 >
-                  avg recall {mastery.averageRetrievability}%
+                  view memory map
                 </Text>
-              </View>
+              </Pressable>
 
               <View
                 style={[
@@ -381,8 +398,14 @@ export function ProgressScreen() {
               </View>
             </View>
 
-            <View
-              style={[
+            <Pressable
+              onPress={() => {
+                Haptics.selectionAsync().catch(() => {});
+                navigation.navigate("MemoryMap");
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Explore confidence scores for every word"
+              style={({ pressed }) => [
                 {
                   backgroundColor: theme.surface,
                   borderRadius: 20,
@@ -390,19 +413,41 @@ export function ProgressScreen() {
                   borderColor: "rgba(0, 0, 0, 0.04)",
                   padding: 20,
                   gap: 14,
+                  opacity: pressed ? 0.88 : 1,
+                  transform: [{ scale: pressed ? 0.99 : 1 }],
                 },
                 CARD_SHADOW,
               ]}
             >
-              <Text
+              <View
                 style={{
-                  fontFamily: theme.sansMedium,
-                  fontSize: 12,
-                  color: theme.textSubtle,
+                  flexDirection: "row",
+                  justifyContent: "space-between",
+                  alignItems: "center",
                 }}
               >
-                mastery breakdown ({mastery.totalWords} words)
-              </Text>
+                <Text
+                  style={{
+                    fontFamily: theme.sansMedium,
+                    fontSize: 12,
+                    color: theme.textSubtle,
+                  }}
+                >
+                  mastery breakdown ({mastery.totalWords} words)
+                </Text>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
+                  <Text
+                    style={{
+                      fontFamily: theme.sansMedium,
+                      fontSize: 12,
+                      color: theme.textMuted,
+                    }}
+                  >
+                    memory map
+                  </Text>
+                  <ChevronRight size={14} color={theme.textMuted} />
+                </View>
+              </View>
               <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
                 <StatPill
                   label="mastered"
@@ -433,7 +478,7 @@ export function ProgressScreen() {
                   labelFont={theme.sansRegular}
                 />
               </View>
-            </View>
+            </Pressable>
           </>
         ) : null}
 

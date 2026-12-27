@@ -1,4 +1,4 @@
-import type { WordRegister, WordWithMemory } from "./types.js";
+import type { ExerciseType, WordRegister, WordWithMemory } from "./types";
 
 const MS_PER_HOUR = 3_600_000;
 const MS_PER_DAY = 86_400_000;
@@ -38,21 +38,29 @@ export function scoreWordPriority(word: WordWithMemory, nowMs = Date.now()): Sco
   // 3. Error debt normalized to [0, 1]
   const errorTerm = Math.min(1, memory.errorDebt / 1.5);
 
-  // 4. New word boost (gradually rises over first 24h)
+  // 4. New word boost (gradually rises over first ~14h)
   const hoursSinceCreated = Math.max(0, (nowMs - word.createdAt) / MS_PER_HOUR);
   const newBoost = isNew ? Math.min(1, 0.7 + hoursSinceCreated / 48) : 0;
 
   // 5. Passive-only nudge: words seen passively 2+ times without active verification
   const passiveNudge = !memory.productionVerified && memory.passiveStreak >= 2 ? 0.12 : 0;
 
-  // 6. Cooldown penalty for words shown in last 48h (bypassed for struggling/relearning words)
+  // 6. Cooldown penalty for recently exposed or recently practiced words (bypassed for struggling words)
   let cooldownPenalty = 0;
-  if (memory.lastExposedAt !== null && !isStruggling) {
-    const hoursSinceExposed = (nowMs - memory.lastExposedAt) / MS_PER_HOUR;
-    if (hoursSinceExposed < 24) {
-      cooldownPenalty = 0.65;
-    } else if (hoursSinceExposed < 48) {
-      cooldownPenalty = 0.25;
+  if (!isStruggling) {
+    if (memory.lastExposedAt !== null) {
+      const hoursSinceExposed = (nowMs - memory.lastExposedAt) / MS_PER_HOUR;
+      if (hoursSinceExposed < 24) {
+        cooldownPenalty = 0.65;
+      } else if (hoursSinceExposed < 48) {
+        cooldownPenalty = 0.25;
+      }
+    }
+    if (memory.lastActiveAt !== null) {
+      const hoursSinceActive = (nowMs - memory.lastActiveAt) / MS_PER_HOUR;
+      if (hoursSinceActive < 12) {
+        cooldownPenalty = Math.max(cooldownPenalty, 0.35);
+      }
     }
   }
 
@@ -200,6 +208,10 @@ export function rankExerciseQueue(
   return [...active]
     .sort((a, b) => {
       const scoreOf = (w: WordWithMemory) => {
+        const isUnseen = w.memory.reps === 0 && w.memory.lastExposedAt === null;
+        if (isUnseen) {
+          return 0.1;
+        }
         const peekBonus = todayPeekedWordIds.has(w.id) ? 2.0 : 0;
         const debtScore = Math.min(1.5, w.memory.errorDebt);
         const unverifiedBonus =
@@ -215,7 +227,9 @@ export function rankExerciseQueue(
 
 /**
  * Picks a single word using weighted random sampling so optional practice
- * feels organic and varied while quietly favoring words with lower confidence.
+ * feels organic and varied while quietly favoring seen words with lower confidence.
+ * Unseen words receive a gentle low weight so Practice reinforces encountered words
+ * rather than ambushing learners with freshly saved vault entries.
  */
 export function pickWeightedPracticeWord(
   words: WordWithMemory[],
@@ -238,17 +252,30 @@ export function pickWeightedPracticeWord(
   const candidates = pool.length > 0 ? pool : active;
 
   const weights = candidates.map((w) => {
+    const isUnseen = w.memory.reps === 0 && w.memory.lastExposedAt === null;
+    if (isUnseen) {
+      // Keep unseen words eligible on Day 1 (when all words are unseen),
+      // but heavily outranked once the learner has encountered words in stories.
+      return todayPeeked.has(w.id) ? 2.4 : 0.22;
+    }
+
     const peekBoost = todayPeeked.has(w.id) ? 2.4 : 0;
     const debtBoost = Math.min(2.0, w.memory.errorDebt * 1.4);
     const forgetBoost = (1 - w.retrievability) * 1.5;
     const dueBoost = w.memory.dueAt <= nowMs ? 0.7 : 0;
+    const unverifiedBoost =
+      !w.memory.productionVerified && w.memory.passiveStreak >= 2 ? 0.35 : 0;
     // Cool down words practiced within the last 12h so practice stays varied
     const recentPracticeFactor =
       w.memory.lastActiveAt !== null && nowMs - w.memory.lastActiveAt < 12 * MS_PER_HOUR
         ? 0.25
         : 1;
     // Keep a baseline floor (0.35) so familiar words occasionally resurface naturally
-    return Math.max(0.15, (0.35 + peekBoost + debtBoost + forgetBoost + dueBoost) * recentPracticeFactor);
+    return Math.max(
+      0.15,
+      (0.35 + peekBoost + debtBoost + forgetBoost + dueBoost + unverifiedBoost) *
+        recentPracticeFactor,
+    );
   });
 
   const totalWeight = weights.reduce((sum, w) => sum + w, 0);
@@ -261,4 +288,30 @@ export function pickWeightedPracticeWord(
   }
 
   return candidates[candidates.length - 1] ?? null;
+}
+
+/**
+ * Selects an exercise format adapted to the word's maturity:
+ * - Words settling nicely through passive/recognition exposure without production
+ *   verification get invited into `write_sentence` more often (45%).
+ * - Earlier or already production-verified words favor breezy 1-tap prompts (82%).
+ */
+export function pickPracticeExerciseType(
+  word: WordWithMemory,
+  rng: () => number = Math.random,
+): ExerciseType {
+  const readyForProductionCheck =
+    !word.memory.productionVerified &&
+    (word.memory.stability >= 10 || word.memory.passiveStreak >= 3);
+
+  const r = rng();
+  if (readyForProductionCheck) {
+    if (r < 0.3) return "cloze";
+    if (r < 0.55) return "spot_misuse";
+    return "write_sentence";
+  }
+
+  if (r < 0.42) return "cloze";
+  if (r < 0.82) return "spot_misuse";
+  return "write_sentence";
 }
